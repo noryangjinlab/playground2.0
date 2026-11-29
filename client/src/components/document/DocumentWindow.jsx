@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useEditor, EditorContent } from '@tiptap/react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEditor, EditorContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { EditorState } from 'prosemirror-state';
 import { AppWindow } from '../app-window';
@@ -15,8 +15,21 @@ import { normalizeChildPageBlocks, serializeChildPageBlocks } from './documentPa
 import DocumentMenuBar from './DocumentMenuBar';
 import { exportDocument } from './exportDocument';
 import { AttachmentBlock } from '../AttachmentBlock';
+import { connectSharedDocument, rememberRange, SharedHistory, sharedUndoManager } from './sharedDocument';
 
 const folderIcon = '/images/icon/directory_open_1.png';
+const ExplorerNotes = createContext([]);
+function PageLinkView({ node }) {
+  const notes = useContext(ExplorerNotes);
+  const { noteId, title, icon } = node.attrs;
+  const linked = notes.find(note => note.id === noteId);
+  return <NodeViewWrapper data-child-note="true" data-note-id={noteId} role="link" tabIndex={0} contentEditable={false}>
+    <span data-child-note-box="true">
+      <img data-child-note-icon="true" src={(linked ? linked.icon : icon) || '/images/icon/file_lines.png'} alt="" draggable={false}/>
+      {(linked ? linked.title : title) || '(제목 없음)'}
+    </span>
+  </NodeViewWrapper>;
+}
 const ProtectedCodeBlock = CodeBlock.extend({
   addKeyboardShortcuts() {
     const shortcuts = { ...this.parent?.() };
@@ -33,6 +46,7 @@ const PageLink = ChildNote.extend({
     return { ...this.parent?.(), icon: { default: null } };
   },
   parseHTML() { return [{ tag: '[data-child-note]' }]; },
+  addNodeView() { return ReactNodeViewRenderer(PageLinkView); },
   renderHTML({ HTMLAttributes }) {
     return ['div', {
       'data-child-note': 'true', 'data-note-id': HTMLAttributes.noteId,
@@ -48,7 +62,7 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
   const [maximized, setMaximized] = useState(false);
   const [exporting, setExporting] = useState(false);
   const exportInProgress = useRef(false);
-  const [expanded, setExpanded] = useState(new Set());
+  const [expanded, setExpanded] = useState(new Set(['root']));
   const [selection, setSelection] = useState({ id: 'root', folder: true, title: '파일탐색기' });
   const [user, setUser] = useState(null);
   const [loadingTree, setLoadingTree] = useState(true);
@@ -59,6 +73,7 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
   const [leaving, setLeaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [removedRemotely, setRemovedRemotely] = useState(false);
   const [message, setMessage] = useState('왼쪽에서 파일을 선택하세요.');
   const request = useRef(0);
   const draft = useRef(null);
@@ -84,21 +99,28 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
   }, [queuedFiles]);
   const fileTarget = useRef(null);
   const attachmentHandler = useRef(null);
-  const canEdit = user?.isAdmin === true || Boolean(user?.username && notes.find(note => note.id === selection.id)?.owner === user.username);
+  const selectedNote = notes.find(note => note.id === selection.id);
+  const sharedSelection = Boolean(selectedNote?.editors);
+  const hasPermission = sharedSelection
+    ? selectedNote.editors.includes(user?.username)
+    : user?.isAdmin === true || Boolean(user?.username && selectedNote?.owner === user.username);
+  const canEdit = hasPermission && !removedRemotely;
   const editable = canEdit && loaded && !loading && !leaving && !uploading && !deleting;
   const editor = useEditor({
-    extensions: [StarterKit.configure({ codeBlock: false }), ProtectedCodeBlock, TextStyle, Color, FontSize, PageLink, LabImage, AttachmentBlock,
+    extensions: [StarterKit.configure({ codeBlock: false }), ProtectedCodeBlock, TextStyle, Color, FontSize, PageLink, LabImage, AttachmentBlock, SharedHistory,
       DocumentDragHandle, DocumentBehavior.configure({ onFiles: (files, range) => uploadHandler.current?.(files, range), onAttachments: (files, range) => attachmentHandler.current?.(files, range) })],
     content: '', editable,
     onUpdate: ({ editor: current, transaction }) => {
-      if (!transaction.docChanged || !current.isEditable || !draft.current) return;
+      if (!transaction.docChanged || !current.isEditable || !draft.current || draft.current.shared) return;
       draft.current = { ...draft.current, content: current.getJSON() };
       autosave.current?.enqueue(draft.current);
     },
   });
   useEffect(() => {
     const saver = createDebouncedDocumentSave(
-      snapshot => fetchApi('/lab/save', { method: 'POST', body: JSON.stringify({ ...snapshot, content: serializeChildPageBlocks(snapshot.content) }) }),
+      snapshot => snapshot.shared
+        ? snapshot.shared.save()
+        : fetchApi('/lab/save', { method: 'POST', body: JSON.stringify({ ...snapshot, content: serializeChildPageBlocks(snapshot.content) }) }),
       (state, error) => {
         setDirty(state !== 'saved');
         setMessage(state === 'saved' ? '자동 저장되었습니다.' : state === 'saving' ? '자동 저장 중…' : state === 'error' ? `자동 저장 실패: ${error.message} — 변경 내용을 유지했습니다.` : '입력이 끝나면 자동 저장합니다…');
@@ -118,6 +140,54 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
   }
   useEffect(() => { loadTree(); }, []);
   useEffect(() => {
+    if (!loaded || !sharedSelection || removedRemotely) return;
+    const active = draft.current;
+    if (!active?.shared) return;
+    const controller = new AbortController();
+    let busy = false;
+    let ticks = 0;
+    const interval = setInterval(async () => {
+      if (busy || draft.current?.shared !== active.shared) return;
+      busy = true;
+      try {
+        const data = await active.shared.pull(controller.signal);
+        if (data && !controller.signal.aborted && draft.current?.shared === active.shared) {
+          const { title, icon } = data;
+          setSelection(previous => previous.id === data.id ? { ...previous, title, icon } : previous);
+          setNotes(previous => previous.map(note => note.id === data.id ? { ...note, title, icon } : note));
+        }
+        if (++ticks % 4 === 0) {
+          const tree = await fetchApi('/lab/tree?scope=meeting-room', { signal: controller.signal, cache: 'no-store' });
+          if (!controller.signal.aborted && draft.current?.shared === active.shared) {
+            setNotes(previous => [
+              ...previous.filter(note => !note.editors),
+              ...tree.map(note => note.id === active.id
+                ? previous.find(item => item.id === active.id) || note
+                : note),
+            ]);
+          }
+        }
+      } catch (error) {
+        if (!controller.signal.aborted && draft.current?.shared === active.shared) {
+          if (error.status === 404) {
+            setRemovedRemotely(true);
+            setNotes(previous => {
+              const removed = new Set([active.id]);
+              let size = 0;
+              while (size !== removed.size) {
+                size = removed.size;
+                previous.forEach(note => { if (removed.has(note.parentId)) removed.add(note.id); });
+              }
+              return previous.filter(note => !removed.has(note.id));
+            });
+            setMessage('다른 사용자가 이 문서를 삭제했습니다.');
+          } else setMessage(`공동 편집 동기화 실패: ${error.message}`);
+        }
+      } finally { busy = false; }
+    }, 750);
+    return () => { controller.abort(); clearInterval(interval); };
+  }, [loaded, selection.id, sharedSelection, removedRemotely]);
+  useEffect(() => {
     const refreshUser = () => fetchApi('/auth/me').then(setUser).catch(() => setUser(null));
     refreshUser(); window.addEventListener('focus', refreshUser);
     window.addEventListener('auth-changed', refreshUser);
@@ -130,12 +200,23 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty, uploading]);
-  useEffect(() => () => { request.current++; }, []);
+  useEffect(() => () => { request.current++; draft.current?.shared?.disconnect(); }, []);
+  function saveBody() {
+    if (!draft.current || draft.current.shared) return;
+    draft.current = { ...draft.current, content: editor.getJSON() };
+    autosave.current.enqueue(draft.current);
+  }
   async function finishPending() {
     if (transitioning.current) return false;
     transitioning.current = true; setLeaving(true);
     try { await uploadTask.current; await autosave.current?.wait(); return true; }
-    catch { return false; }
+    catch (error) {
+      if (draft.current?.shared && error.status === 404 && window.confirm('문서가 삭제되어 변경 내용을 저장할 수 없습니다. 편집 화면을 나갈까요?')) {
+        autosave.current.discard();
+        return true;
+      }
+      return false;
+    }
     finally { transitioning.current = false; if (!creating.current) setLeaving(false); }
   }
   async function uploadImages(files, range) {
@@ -143,16 +224,15 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
     const id = draft.current.id;
     setUploading(true); setMessage('이미지를 업로드하는 중…');
     const task = (async () => {
-      let target = range;
+      let target = rememberRange(editor, range);
       for (const file of files) {
         if (!file.type.startsWith('image/')) continue;
         const body = new FormData(); body.append('file', file);
         const data = await fetchApi(`/lab/image/upload?noteId=${encodeURIComponent(id)}`, { method: 'POST', body });
         if (editor.isDestroyed || draft.current?.id !== id) return;
-        editor.commands.insertContentAt(target, { type: 'labImage', attrs: { src: data.url, filename: data.filename, alt: file.name, width: null } });
-        target = { from: editor.state.selection.to, to: editor.state.selection.to };
-        draft.current = { ...draft.current, content: editor.getJSON() };
-        autosave.current.enqueue(draft.current);
+        editor.commands.insertContentAt(target(), { type: 'labImage', attrs: { src: data.url, filename: data.filename, alt: file.name, width: null } });
+        target = rememberRange(editor, editor.state.selection.to);
+        saveBody();
       }
     })();
     uploadTask.current = task;
@@ -167,16 +247,16 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
       setMessage('1회 업로드는 총 1GB, 최대 100개 파일까지 가능합니다.'); return;
     }
     const id = draft.current.id;
+    const target = rememberRange(editor, range);
     setUploading(true); setMessage('파일을 업로드하는 중… 완료될 때까지 기다려 주세요.');
     const task = (async () => {
       const body = new FormData();
       files.forEach(file => body.append('files', file));
       const result = await fetchApi(`/lab/file/upload?noteId=${encodeURIComponent(id)}`, { method: 'POST', body });
       if (editor.isDestroyed || draft.current?.id !== id) return;
-      const inserted = editor.commands.insertContentAt(range, result.files.map(file => ({ type: 'attachmentBlock', attrs: { url: file.url, name: file.name, size: file.size } })));
+      const inserted = editor.commands.insertContentAt(target(), result.files.map(file => ({ type: 'attachmentBlock', attrs: { url: file.url, name: file.name, size: file.size } })));
       if (!inserted) throw new Error('파일 블록을 삽입하지 못했습니다.');
-      draft.current = { ...draft.current, content: editor.getJSON() };
-      autosave.current.enqueue(draft.current);
+      saveBody();
     })();
     uploadTask.current = task;
     try { await task; }
@@ -185,11 +265,11 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
   }
   useEffect(() => { attachmentHandler.current = uploadFiles; });
   function chooseFile(range) {
-    fileTarget.current = { id: selection.id, range };
+    fileTarget.current = { id: selection.id, range: rememberRange(editor, range) };
     setQueuedFiles([]);
   }
   function chooseImage(range) {
-    imageTarget.current = { id: selection.id, range };
+    imageTarget.current = { id: selection.id, range: rememberRange(editor, range) };
     imageInput.current?.click();
   }
   function deleteImage(event) {
@@ -230,11 +310,11 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
       });
       const transaction = editor.state.tr;
       ranges.reverse().forEach(({ from, to }) => transaction.delete(from, to));
-      editor.view.dispatch(transaction);
-      draft.current = { ...draft.current, content: editor.getJSON() };
-      autosave.current.enqueue(draft.current);
       // Deleted server files cannot be restored by undoing a document edit.
-      editor.view.updateState(EditorState.create({ schema: editor.state.schema, doc: editor.state.doc, plugins: editor.state.plugins }));
+      editor.view.dispatch(transaction.setMeta('addToHistory', false));
+      saveBody();
+      if (draft.current.shared) sharedUndoManager(editor).clear();
+      else editor.view.updateState(EditorState.create({ schema: editor.state.schema, doc: editor.state.doc, plugins: editor.state.plugins }));
       await autosave.current.wait();
       setMessage('첨부와 서버 원본 파일을 삭제했습니다.');
     } catch (error) { setMessage(`파일 삭제 처리 실패: ${error.message}`); }
@@ -246,7 +326,8 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
     const id = draft.current.id;
     setSelection(previous => ({ ...previous, title }));
     setNotes(previous => previous.map(note => note.id === id ? { ...note, title } : note));
-    autosave.current?.enqueue(draft.current);
+    if (draft.current.shared) draft.current.shared.changeMetadata({ title });
+    else autosave.current?.enqueue(draft.current);
   }
   function changeIcon(icon) {
     if (!editable || !draft.current) return;
@@ -254,13 +335,15 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
     const id = draft.current.id;
     setSelection(previous => ({ ...previous, icon }));
     setNotes(previous => previous.map(note => note.id === id ? { ...note, icon } : note));
-    autosave.current?.enqueue(draft.current);
+    if (draft.current.shared) draft.current.shared.changeMetadata({ icon });
+    else autosave.current?.enqueue(draft.current);
   }
   async function createChildPage(range) {
     if (!canEdit || !loaded || selection.id === 'root' || creating.current || deletingPage.current) return;
     creating.current = true;
     setMessage('새 페이지를 만드는 중…');
     const parentId = selection.id;
+    const target = rememberRange(editor, range);
     try {
       if (!await finishPending()) return;
       setLeaving(true);
@@ -270,14 +353,17 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
       };
       setMessage('새 페이지를 만드는 중…');
       await fetchApi('/lab/save', { method: 'POST', body: JSON.stringify(page) });
-      setNotes(previous => [...previous, { id: page.id, parentId, title: page.title, owner: notes.find(note => note.id === parentId)?.owner || null }]);
+      setNotes(previous => {
+        if (previous.some(note => note.id === page.id)) return previous;
+        const { owner, editors } = previous.find(note => note.id === parentId) || {};
+        return [...previous, { id: page.id, parentId, title: page.title, owner, editors }];
+      });
       setExpanded(previous => new Set([...previous, 'root', parentId]));
-      const inserted = editor.commands.insertContentAt(range, {
+      const inserted = editor.commands.insertContentAt(target(), {
         type: 'childPageBlock', attrs: { noteId: page.id, title: page.title },
       });
       if (!inserted) throw new Error('하위 페이지 링크를 삽입하지 못했습니다.');
-      draft.current = { ...draft.current, content: editor.getJSON() };
-      autosave.current.enqueue(draft.current);
+      saveBody();
       await open({ id: page.id, parentId, title: page.title, folder: false }, false, true);
     } catch (error) { setMessage(`새 페이지 생성 실패: ${error.message}`); }
     finally { creating.current = false; setLeaving(false); }
@@ -289,7 +375,8 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
     if (toggleBranch) toggle(item.id);
     const token = ++request.current;
     openedLink.current = item.id;
-    setSelection(item); onPageChange?.(item.id); setDirty(false); setLoaded(false); setLoading(item.id !== 'root');
+    setSelection(item); onPageChange?.(item.id); setDirty(false); setLoaded(false); setRemovedRemotely(false); setLoading(item.id !== 'root');
+    draft.current?.shared?.disconnect();
     draft.current = null;
     editor?.commands.setContent('', { emitUpdate: false });
     if (item.id === 'root') { setMessage('왼쪽 폴더 트리에서 문서를 선택하세요.'); return; }
@@ -297,23 +384,17 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
     try {
       const data = await fetchApi(`/lab/${encodeURIComponent(item.id)}`);
       if (token !== request.current) return;
-      // Resolve link labels from the current tree after a child is renamed.
-      const resolveTitles = node => {
-        if (!node || typeof node !== 'object') return node;
-        const linked = ['childNote', 'childPageBlock'].includes(node.type) && notes.find(note => note.id === node.attrs?.noteId);
-        return { ...node, ...(linked ? { attrs: { ...node.attrs, title: linked.title || '(제목 없음)', icon: linked.icon || null } } : {}),
-          ...(node.content ? { content: node.content.map(resolveTitles) } : {}) };
-      };
-      editor?.commands.setContent(normalizeChildPageBlocks(resolveTitles(data.content)) || '', { emitUpdate: false });
       const title = data.title ?? item.title;
       const icon = data.icon || null;
-      draft.current = { id: item.id, title, icon, content: editor.getJSON() };
-      setSelection(previous => ({ ...previous, title, icon }));
-      setNotes(previous => previous.map(note => note.id === item.id ? { ...note, title, icon } : note));
-      // A file has its own undo history; never undo into the previous document.
-      if (editor) editor.view.updateState(EditorState.create({
+      if (!data.state) editor.commands.setContent(normalizeChildPageBlocks(data.content) || '', { emitUpdate: false });
+      // Reset personal history before attaching the shared document plugins.
+      editor.view.updateState(EditorState.create({
         schema: editor.state.schema, doc: editor.state.doc, plugins: editor.state.plugins,
       }));
+      const shared = data.state ? connectSharedDocument(editor, data, () => autosave.current?.enqueue(draft.current, false)) : null;
+      draft.current = { id: item.id, title, icon, ...(shared ? { shared } : { content: editor.getJSON() }) };
+      setSelection(previous => ({ ...previous, title, icon }));
+      setNotes(previous => previous.map(note => note.id === item.id ? { ...note, title, icon } : note));
       setLoaded(true); setMessage('파일을 불러왔습니다.');
     } catch (error) { if (token === request.current) setMessage(`열기 실패: ${error.message}`); }
     finally { if (token === request.current) setLoading(false); }
@@ -348,6 +429,7 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
       const parentId = notes.find(note => note.id === selection.id)?.parentId;
       const result = await fetchApi(`/lab/delete/${encodeURIComponent(selection.id)}`, { method: 'DELETE' });
       const removed = new Set(result.deletedIds);
+      draft.current?.shared?.disconnect();
       draft.current = null; setDirty(false); setLoaded(false);
       editor.commands.setContent('', { emitUpdate: false });
       setNotes(previous => previous.filter(note => !removed.has(note.id)));
@@ -374,7 +456,6 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
   }
   const noteIds = new Set(notes.map(note => note.id));
   const roots = notes.filter(note => !note.parentId || !noteIds.has(note.parentId));
-  const selectedNote = notes.find(note => note.id === selection.id);
   const path = [], visited = new Set();
   let ancestor = selectedNote;
   while (ancestor && !visited.has(ancestor.id)) {
@@ -455,18 +536,18 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
             if (target?.id !== selection.id) return;
             const files = queuedFiles;
             setQueuedFiles(null);
-            uploadFiles(files, target.range);
+            uploadFiles(files, target.range());
           }}>업로드</button></div>
         </dialog>
         <input ref={imageInput} type="file" accept="image/*" multiple hidden aria-label="이미지 파일 선택" onChange={event => {
           const files = Array.from(event.target.files || []); event.target.value = '';
           const target = imageTarget.current;
-          if (target?.id === selection.id && files.length) uploadImages(files, target.range);
+          if (target?.id === selection.id && files.length) uploadImages(files, target.range());
         }}/>
-        <div className="explorer-pane-heading explorer-document-heading"><span>{selection.id === 'root' ? '문서 편집기' : `${selection.title}${dirty ? ' *' : ''}`}</span><span>{selection.id === 'root' ? '' : canEdit ? '온라인 편집' : '읽기 전용'}</span></div>
+        <div className="explorer-pane-heading explorer-document-heading"><span>{selection.id === 'root' ? '문서 편집기' : `${selection.title}${dirty ? ' *' : ''}`}</span><span>{selection.id === 'root' ? '' : canEdit ? (sharedSelection ? '공동 편집' : '온라인 편집') : '읽기 전용'}</span></div>
         {selection.id === 'root' ? <div className="explorer-empty"><span className="explorer-empty-paper" aria-hidden="true">Aa</span><h2>폴더를 선택하세요</h2><p>왼쪽에서 폴더를 펼쳐 문서를 열 수 있습니다.</p><p>선택한 문서는 이곳에서 읽고 편집합니다.</p></div> : <>
           {canEdit && <DocumentEditorToolbar editor={editor} editable={editable}/>}
-          {loading ? <p className="explorer-tree-message">문서를 불러오는 중…</p> : !loaded ? <div className="explorer-tree-message" role="alert">{message}<button onClick={() => open(selection)}>다시 시도</button></div> : <><div className="explorer-title-section"><input aria-label="문서 제목" placeholder="제목 없음" value={selection.title} readOnly={!editable} onChange={event => rename(event.target.value)}/></div><EditorContent className={`explorer-editor ${editable ? 'editable' : 'readonly'}`} editor={editor}/><DocumentSlashMenu editor={editor} enabled={editable} onCreatePage={createChildPage} onInsertImage={chooseImage} onInsertFile={chooseFile}/></>}
+          {loading ? <p className="explorer-tree-message">문서를 불러오는 중…</p> : !loaded ? <div className="explorer-tree-message" role="alert">{message}<button onClick={() => open(selection)}>다시 시도</button></div> : <><div className="explorer-title-section"><input aria-label="문서 제목" placeholder="제목 없음" value={selection.title} readOnly={!editable} onChange={event => rename(event.target.value)}/></div><ExplorerNotes.Provider value={notes}><EditorContent className={`explorer-editor ${editable ? 'editable' : 'readonly'}`} editor={editor}/></ExplorerNotes.Provider><DocumentSlashMenu editor={editor} enabled={editable} onCreatePage={createChildPage} onInsertImage={chooseImage} onInsertFile={chooseFile}/></>}
         </>}
       </section>
     </div>

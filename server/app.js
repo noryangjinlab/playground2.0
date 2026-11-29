@@ -25,6 +25,7 @@ app.use(
     contentSecurityPolicy: false
   })
 );
+app.use('/api/lab/collaboration', express.json({ limit: '8mb' }));
 app.use(express.json());
 
 

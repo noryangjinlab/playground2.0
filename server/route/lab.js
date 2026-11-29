@@ -45,7 +45,7 @@ const upload = multer({
 
 router.post('/image/upload', async (req, res, next) => {
   try {
-    if (!isAdmin(req.session)) await notes.assertEditable(req.query.noteId, req.session);
+    if (req.query.noteId || !isAdmin(req.session)) await notes.assertEditable(req.query.noteId, req.session);
     next();
   } catch (error) { res.status(error.status || 500).json({ message: error.message }); }
 }, upload.single('file'), async (req, res) => {
@@ -136,8 +136,8 @@ router.delete('/file/:id', async (req, res) => {
     res.status(error.status || (error.code === 'ENOENT' ? 404 : 500)).json({ message: error.status ? error.message : error.code === 'ENOENT' ? '이미 삭제되었거나 존재하지 않는 파일입니다.' : '파일 삭제에 실패했습니다.' });
   }
 });
-const ready = Promise.all(['jobs1944', 'khs'].map(username => notes.ensureUserFolder(username)));
-ready.catch(error => console.error('사용자 폴더 생성 실패:', error));
+const ready = Promise.all([notes.ensureMeetingRoom(), ...['jobs1944', 'khs'].map(username => notes.ensureUserFolder(username))]);
+ready.catch(error => console.error('기본 폴더 생성 실패:', error));
 const respond = handler => async (req, res) => {
   try { await ready; res.json(await handler(req)); }
   catch (error) {
@@ -146,8 +146,9 @@ const respond = handler => async (req, res) => {
   }
 };
 router.post('/save', respond(req => notes.save(req.body, req.session)));
-router.get('/tree', respond(() => notes.list()));
-router.get('/:id', respond(req => notes.read(req.params.id)));
+router.post('/collaboration/:id', respond(req => notes.sync(req.params.id, req.body, req.session)));
+router.get('/tree', respond(req => notes.list(req.query.scope)));
+router.get('/:id', respond(req => notes.read(req.params.id, req.query.revision)));
 router.delete('/delete/:id', respond(req => notes.deleteTree(req.params.id, req.session)));
 
 module.exports = router;

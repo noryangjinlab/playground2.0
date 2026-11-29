@@ -23,6 +23,7 @@
     "@tiptap/pm": "^3.11.0",
     "@tiptap/react": "^3.11.0",
     "@tiptap/starter-kit": "^3.11.0",
+    "@tiptap/y-tiptap": "^3.0.9",
     "audiomotion-analyzer": "^4.5.1",
     "axios": "^1.13.2",
     "highlight.js": "^11.11.1",
@@ -41,7 +42,8 @@
     "styled-components": "^6.1.19",
     "tone": "^15.1.22",
     "uuid": "^13.0.0",
-    "xp.css": "^0.2.6"
+    "xp.css": "^0.2.6",
+    "yjs": "^13.6.32"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

@@ -22,8 +22,8 @@ export function createDebouncedDocumentSave(write, status, delay = 600) {
       pending ||= snapshot;
       failures++;
       if (!disposed) status('error', error);
-      if (failures <= 2 && !disposed) schedule(1500);
-      else { clearTimeout(timer); timer = null; settle(error); }
+      if (error.status !== 404 && failures <= 2 && !disposed) schedule(1500);
+      else { failures = 3; clearTimeout(timer); timer = null; settle(error); }
     } finally {
       running = false;
       if (!disposed && pending && !timer && failures <= 2) schedule(waiters.length ? 0 : delay);
@@ -31,7 +31,10 @@ export function createDebouncedDocumentSave(write, status, delay = 600) {
     }
   }
   return {
-    enqueue(snapshot) { pending = snapshot; failures = 0; status('pending'); schedule(); },
+    enqueue(snapshot, debounce = true) {
+      pending = snapshot; failures = 0; status('pending');
+      if (debounce || timer === null) schedule();
+    },
     wait() {
       if (!pending && !running) return Promise.resolve();
       // Explicit navigation/creation should flush edits instead of waiting for typing to stop.
@@ -40,6 +43,7 @@ export function createDebouncedDocumentSave(write, status, delay = 600) {
       if (!running) { failures = 0; run(); }
       return finished;
     },
+    discard() { pending = null; clearTimeout(timer); timer = null; failures = 0; },
     dispose() { disposed = true; clearTimeout(timer); },
   };
 }

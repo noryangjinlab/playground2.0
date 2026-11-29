@@ -26,7 +26,7 @@ export const fetchApi = async (endpoint, options = {}) => {
     const errorData = ct.includes('application/json')
       ? await response.json().catch(() => ({}))
       : {}
-    throw new Error(errorData.message || `API 요청 실패 (${response.status})`)
+    throw Object.assign(new Error(errorData.message || `API 요청 실패 (${response.status})`), { status: response.status })
   }
 
   const ct = response.headers.get('content-type') || ''
