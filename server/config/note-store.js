@@ -5,7 +5,7 @@ const Y = require('yjs');
 const { isAdmin } = require('./env');
 
 const meetingRoomId = 'meeting-room';
-const meetingEditors = ['admin0106', 'jobs1944', 'khs'];
+const meetingEditors = ['admin0106', 'jobs1944', 'khs', 'yarurung'];
 const folderIcon = '/images/icon/directory_open_1.png';
 const emptyContent = { type: 'doc', content: [{ type: 'paragraph' }] };
 

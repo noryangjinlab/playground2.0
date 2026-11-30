@@ -7,7 +7,7 @@ const Y = require('yjs');
 const { createNoteStore } = require('./note-store');
 
 const room = 'meeting-room';
-const editors = ['admin0106', 'jobs1944', 'khs'].map(username => ({ username }));
+const editors = ['admin0106', 'jobs1944', 'khs', 'yarurung'].map(username => ({ username }));
 const outsider = { username: 'visitor' };
 const content = { type: 'doc', content: [{ type: 'paragraph' }] };
 const forbidden = { status: 403 };
@@ -33,7 +33,7 @@ function updateFrom(note, edit) {
   return Buffer.from(Y.encodeStateAsUpdate(doc, before)).toString('base64');
 }
 
-test('the three room editors can concurrently edit the same descendant without overwriting one another', async t => {
+test('all room editors can concurrently edit the same descendant without overwriting one another', async t => {
   const { directory, store } = await setup(t);
   await store.ensureUserFolder('khs');
   const root = (await store.list()).find(item => item.id === room);
@@ -52,10 +52,13 @@ test('the three room editors can concurrently edit the same descendant without o
     body.get(0).insert(0, [text]);
   }));
   const icon = '/images/icon/file_lines.png';
+  await store.sync(room, { icon }, editors[3]);
+  assert.equal((await store.read(room)).icon, icon);
   await Promise.all([
     store.sync('draft', { update: updates[0] }, editors[0]),
     store.sync('draft', { update: updates[1], title: 'Revised draft' }, editors[1]),
-    store.sync('draft', { update: updates[2], icon }, editors[2]),
+    store.sync('draft', { update: updates[2] }, editors[2]),
+    store.sync('draft', { update: updates[3], icon }, editors[3]),
   ]);
   const restarted = createNoteStore(directory);
   await restarted.ensureMeetingRoom();
