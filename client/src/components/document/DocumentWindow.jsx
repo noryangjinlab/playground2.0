@@ -18,6 +18,7 @@ import { AttachmentBlock } from '../AttachmentBlock';
 import { connectSharedDocument, rememberRange, SharedHistory, sharedUndoManager } from './sharedDocument';
 
 const folderIcon = '/images/icon/directory_open_1.png';
+const meetingRoomId = 'meeting-room';
 const ExplorerNotes = createContext([]);
 function PageLinkView({ node }) {
   const notes = useContext(ExplorerNotes);
@@ -157,7 +158,7 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
           setNotes(previous => previous.map(note => note.id === data.id ? { ...note, title, icon } : note));
         }
         if (++ticks % 4 === 0) {
-          const tree = await fetchApi('/lab/tree?scope=meeting-room', { signal: controller.signal, cache: 'no-store' });
+          const tree = await fetchApi(`/lab/tree?scope=${meetingRoomId}`, { signal: controller.signal, cache: 'no-store' });
           if (!controller.signal.aborted && draft.current?.shared === active.shared) {
             setNotes(previous => [
               ...previous.filter(note => !note.editors),
@@ -456,6 +457,7 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
   }
   const noteIds = new Set(notes.map(note => note.id));
   const roots = notes.filter(note => !note.parentId || !noteIds.has(note.parentId));
+  roots.sort((a, b) => Number(a.id === meetingRoomId) - Number(b.id === meetingRoomId));
   const path = [], visited = new Set();
   let ancestor = selectedNote;
   while (ancestor && !visited.has(ancestor.id)) {
