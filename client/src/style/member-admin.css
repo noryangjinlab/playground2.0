@@ -1,0 +1,36 @@
+.member-admin {
+  box-sizing: border-box;
+  width: min(100%, 980px);
+  margin: 0 auto;
+  padding: 20px 16px;
+  color: #181818;
+}
+
+.member-admin > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: #000080;
+  color: #fff;
+}
+
+.member-admin h1 { margin: 0; font-size: 20px; }
+.member-admin h1 a { color: inherit; text-decoration: none; }
+.member-admin > header a { color: inherit; }
+.member-admin-nav { padding: 8px; background: #e5e5e5; }
+.member-admin-nav a { display: inline-block; padding: 6px 10px; color: #000080; }
+.member-admin-nav a[aria-current="page"] { background: #000080; color: #fff; }
+.member-admin-actions { margin: 16px 0; }
+.member-admin button { font: inherit; cursor: pointer; }
+.member-admin button:disabled { cursor: default; }
+.member-admin-list { margin: 20px 0; border: 1px solid #888; }
+.member-admin-list h2 { margin: 0; padding: 10px 12px; background: #e5e5e5; font-size: 15px; }
+.member-admin-list h2 span { margin-left: 6px; font-size: 12px; font-weight: normal; }
+.member-admin-list p { margin: 12px; }
+.member-admin-scroll { overflow-x: auto; }
+.member-admin table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+.member-admin :is(th, td) { padding: 8px 12px; border-top: 1px solid #ccc; }
+.member-admin thead { background: #f4f4f4; }
+.member-admin td button { white-space: nowrap; }

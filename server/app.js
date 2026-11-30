@@ -62,6 +62,7 @@ app.use((req, res, next) => {
   
   if (req.method !== 'GET' && req.method !== 'HEAD') return next();
   if (req.path.startsWith('/api')) return next();
+  if (/^\/admin\/bugcity(?:\/members)?\/?$/.test(req.path)) res.set('X-Robots-Tag', 'noindex');
 
   res.sendFile(path.join(clientBuildPath, 'index.html'));
 });

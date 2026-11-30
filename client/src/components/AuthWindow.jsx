@@ -5,9 +5,9 @@ import '../style/auth-window.css';
 
 const emptyForm = { username: '', password: '', name: '', nickname: '', email: '' };
 
-export default function AuthWindow({ initialMode = 'login', onPageChange, ...windowProps }) {
+export default function AuthWindow({ initialMode = 'login', onPageChange, loginOnly = false, ...windowProps }) {
   const id = useId();
-  const [mode, setMode] = useState(initialMode === 'signup' ? 'signup' : 'login');
+  const [mode, setMode] = useState(!loginOnly && initialMode === 'signup' ? 'signup' : 'login');
   useEffect(() => { onPageChange?.(mode); }, [mode, onPageChange]);
   const [form, setForm] = useState(emptyForm);
   const [user, setUser] = useState(null);
@@ -69,10 +69,10 @@ export default function AuthWindow({ initialMode = 'login', onPageChange, ...win
         <dl className="auth-account"><dt>아이디</dt><dd>{user.username}</dd><dt>닉네임</dt><dd>{user.nickname || user.username}</dd></dl>
         <div className="auth-actions"><button type="button" className="win98-button" disabled={busy} onClick={logout}>{busy ? '로그아웃 중…' : '로그아웃'}</button></div>
       </> : <>
-        <div className="auth-tabs" aria-label="계정 화면">
+        {!loginOnly && <div className="auth-tabs" aria-label="계정 화면">
           <button type="button" aria-pressed={mode === 'login'} disabled={busy} onClick={() => switchMode('login')}>로그인</button>
           <button type="button" aria-pressed={mode === 'signup'} disabled={busy} onClick={() => switchMode('signup')}>회원가입</button>
-        </div>
+        </div>}
         <form onSubmit={submit}>
           <fieldset disabled={busy}><legend>{mode === 'signup' ? '새 계정 신청' : '사용자 로그인'}</legend>
             {fields.map(([name, label, type, autocomplete]) => <div className="auth-field" key={name}>
