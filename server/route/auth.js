@@ -43,7 +43,7 @@ router.post('/signup', async (req, res) => {
 
     const hash = await bcrypt.hash(password, 12);
     await pool.execute(
-      'INSERT INTO standby (username, password, name, nickname, email) VALUES (?, ?, ?, ?, ?)',
+      'INSERT INTO standby (username, password, name, nickname, email, requested_at) VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP())',
       [username, hash, name, nickname, email]
     )
     res.status(201).json({ message: '회원가입 신청이 완료되었습니다' });
@@ -129,7 +129,11 @@ router.get('/standby', async (req, res) => {
   if (!(isAdmin(req.session))) return res.status(401).json({ message: '관리자 로그인 세션이 필요합니다' });
   
   try {
-    const [rows] = await pool.execute('SELECT username, name, nickname, email FROM standby ORDER BY username');
+    const [rows] = await pool.execute(`
+      SELECT username, name, nickname, email,
+             DATE_FORMAT(requested_at, '%Y-%m-%dT%H:%i:%sZ') AS requestedAt
+      FROM standby ORDER BY username
+    `);
     res.set('Cache-Control', 'no-store').json({ list: rows });
   } catch (err) {
     res.status(500).json({ message: '가입 신청 목록을 불러오지 못했습니다.' });
@@ -151,7 +155,7 @@ router.post('/confirmstandby', async (req, res) => {
     connection = await pool.getConnection();
     await connection.beginTransaction();
     const [rows] = await connection.execute(
-      'SELECT username, password, name, nickname, email FROM standby WHERE username = ? FOR UPDATE',
+      'SELECT username, email FROM standby WHERE username = ? FOR UPDATE',
       [username],
     );
     applicant = rows[0];
@@ -160,8 +164,9 @@ router.post('/confirmstandby', async (req, res) => {
       return res.status(404).json({ message: '이미 처리됐거나 존재하지 않는 가입 신청입니다.' });
     }
     await connection.execute(
-      'INSERT INTO users (username, password, name, nickname, email) VALUES (?, ?, ?, ?, ?)',
-      [applicant.username, applicant.password, applicant.name, applicant.nickname, applicant.email],
+      `INSERT INTO users (username, password, name, nickname, email)
+       SELECT username, password, name, nickname, email FROM standby WHERE username = ?`,
+      [applicant.username],
     );
     await connection.execute('DELETE FROM standby WHERE username = ?', [applicant.username]);
     await connection.commit();

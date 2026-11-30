@@ -33,4 +33,4 @@
 .member-admin table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
 .member-admin :is(th, td) { padding: 8px 12px; border-top: 1px solid #ccc; }
 .member-admin thead { background: #f4f4f4; }
-.member-admin td button { white-space: nowrap; }
+.member-admin td :is(button, time) { white-space: nowrap; }

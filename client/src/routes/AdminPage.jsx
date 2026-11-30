@@ -3,15 +3,23 @@ import AuthWindow from '../components/AuthWindow';
 import { fetchApi } from '../api';
 import '../style/member-admin.css';
 
+const requestTimeFormat = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
+
 function MemberTable({ title, rows, onApprove, disabled, approving }) {
   return <section className="member-admin-list">
     <h2>{title} <span>{rows.length}명</span></h2>
     {rows.length ? <div className="member-admin-scroll" tabIndex={0} aria-label={title}>
       <table aria-label={title}>
-        <thead><tr><th scope="col">아이디</th><th scope="col">이름</th><th scope="col">닉네임</th><th scope="col">이메일</th>{onApprove && <th scope="col">승인</th>}</tr></thead>
+        <thead><tr><th scope="col">아이디</th><th scope="col">이름</th><th scope="col">닉네임</th><th scope="col">이메일</th>{onApprove && <><th scope="col">신청 시각 (KST)</th><th scope="col">승인</th></>}</tr></thead>
         <tbody>{rows.map(member => <tr key={member.username}>
           <th scope="row">{member.username}</th><td>{member.name}</td><td>{member.nickname}</td><td>{member.email}</td>
-          {onApprove && <td><button type="button" disabled={disabled} aria-label={`${member.username} 가입 승인`} onClick={() => onApprove(member)}>{approving === member.username ? '처리 중…' : '승인'}</button></td>}
+          {onApprove && <>
+            <td>{member.requestedAt ? <time dateTime={member.requestedAt}>{requestTimeFormat.format(new Date(member.requestedAt))}</time> : '기록 없음'}</td>
+            <td><button type="button" disabled={disabled} aria-label={`${member.username} 가입 승인`} onClick={() => onApprove(member)}>{approving === member.username ? '처리 중…' : '승인'}</button></td>
+          </>}
         </tr>)}</tbody>
       </table>
     </div> : <p>{onApprove ? '대기 중인 가입 신청이 없습니다.' : '등록된 회원이 없습니다.'}</p>}
