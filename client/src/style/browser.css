@@ -188,6 +188,24 @@
 .portal-weather-day small { color: #666; grid-column: 1 / -1; }
 .portal-weather-content > small { display: block; margin-top: 8px; color: #666; }
 .portal-weather-source { display: inline-block; margin-top: 6px; font-size: 9px; color: #526883; }
+@container (width > 620px) {
+  .portal-bottom-row {
+    grid-template-columns: minmax(0, .75fr) minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: repeat(4, auto);
+    row-gap: 0;
+  }
+  .portal-secondary-gallery, .portal-secondary-calendar {
+    display: grid;
+    grid-template-rows: subgrid;
+    align-self: stretch;
+  }
+  .portal-secondary-gallery { grid-area: 1 / 1 / span 4; }
+  .portal-secondary-calendar { grid-area: 1 / 2 / span 2; }
+  .portal-bottom-row .portal-weather { grid-area: 1 / 3 / span 2; }
+  .portal-gallery-preview { grid-row: 2; aspect-ratio: auto; contain: size; }
+  .portal-secondary-gallery .portal-thumbnails { grid-row: 3; }
+  .portal-secondary-gallery .portal-gallery-error { grid-row: 4; }
+}
 @container (max-width: 620px) {
   .portal-bottom-row { gap: 10px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, .85fr); }
   .portal-calendar td span { width: 100%; height: 24px; }
