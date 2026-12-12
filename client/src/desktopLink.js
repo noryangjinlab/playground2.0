@@ -12,7 +12,7 @@ export function readDesktopLink(search, pathname = '/') {
   let page = params.get('page');
   if (app === 'explorer') {
     if (page === 'bohemian-drift') page = 'idiocritic';
-    if (!['home', 'help'].includes(page) && !explorerSharePages.some(item => item.page === page)) page = 'home';
+    if (!['home', 'help', 'photo-album'].includes(page) && !explorerSharePages.some(item => item.page === page)) page = 'home';
   }
   else if (app === 'auth') page = page === 'signup' ? 'signup' : 'login';
   else if (app === 'documents') page = page || 'root';

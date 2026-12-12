@@ -25,6 +25,11 @@ test('CBT links distinguish the exam list and the selected qualification', () =>
   assert.deepEqual(readDesktopLink('?app=explorer&page=passbank'), { app: 'explorer', page: 'passbank' });
 });
 
+test('the photo album detail opens from its Explorer link', () => {
+  const url = desktopLink('explorer', 'photo-album');
+  assert.deepEqual(readDesktopLink(url.slice(1)), { app: 'explorer', page: 'photo-album' });
+});
+
 test('sharing the active app discards other apps and private form or playback state', () => {
   const opened = readDesktopLink('?app=explorer&page=help&apps=documents,jukebox&password=secret&playing=true');
   assert.equal(desktopLink(opened.app, opened.page), '/?app=explorer&page=help');

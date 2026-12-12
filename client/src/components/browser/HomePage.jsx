@@ -122,7 +122,16 @@ export default function HomePage({ onNavigate }) {
         </div>
         <EmptySlot className="portal-inline-banner" label="중간 배너 광고 영역"/>
         <div className="portal-bottom-row">
-          <PortalSection title="사진첩" className="portal-secondary-gallery"><PhotoAlbum/></PortalSection>
+          <section className="portal-section portal-secondary-gallery" aria-labelledby="photo-album-heading">
+            <h2 id="photo-album-heading" className="portal-section-title">사진첩</h2>
+            <a className="portal-album-link" href={desktopLink('explorer', 'photo-album')} aria-label="사진첩 자세히 보기"
+              onClick={event => {
+                if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                onNavigate('photo-album');
+              }}>+</a>
+            <PhotoAlbum/>
+          </section>
           <PortalSection title="Calendar" className="portal-secondary-calendar"><Calendar/></PortalSection>
           <PortalSection title="날씨" className="portal-weather"><Weather/></PortalSection>
         </div>

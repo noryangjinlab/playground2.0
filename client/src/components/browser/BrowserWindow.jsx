@@ -6,12 +6,14 @@ import HelpPage from './HelpPage';
 import HomePage from './HomePage';
 import PassbankPage from './PassbankPage';
 import IdiocriticPage from './IdiocriticPage';
+import { PhotoAlbumPage } from './PhotoAlbum';
 
 const pages = [
   { id: 'home', title: '홈', component: HomePage },
   { id: 'help', title: '파일탐색기 도움말', component: HelpPage },
   { id: 'passbank', title: 'cbt 문제은행', component: PassbankPage },
   { id: 'idiocritic', title: 'Idiocritic', component: IdiocriticPage },
+  { id: 'photo-album', title: '사진첩', component: PhotoAlbumPage },
 ];
 const allPages = [...pages, ...cbtExams.map(exam => ({ id: exam.page, component: PassbankPage, exam }))];
 
