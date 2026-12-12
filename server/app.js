@@ -55,6 +55,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/lab', labRouter);
 app.use('/api/host', hostRouter);
 app.use('/api/jukebox', require('./route/jukebox')());
+app.use('/api/bohemian-drift', require('./route/idiocritic')());
 
 app.use((req, res, next) => {
 

@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { desktopLink } from '../../desktopLink';
 
+const appShortcuts = [
+  { page: 'passbank', title: 'cbt 문제은행', image: '/logo/cbt.png' },
+  { page: 'idiocritic', title: 'Idiocritic', image: '/logo/abbey-road.png' },
+];
+
 function weatherLabel(code) {
   if (code === 0) return '맑음';
   if ([1, 2].includes(code)) return '구름 조금';
@@ -94,11 +99,16 @@ export default function HomePage({ onNavigate }) {
       <div className="portal-main-grid">
         <PortalSection title="Link Directory" className="portal-directory" hideTitle>
           <div className="portal-link-grid">
-            <a className="portal-link-slot portal-passbank-link" href={desktopLink('explorer', 'passbank')} onClick={event => {
-              if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-              event.preventDefault(); onNavigate('passbank');
-            }}><span className="portal-passbank-logo"><img src="/logo/passbank.png" alt="passbank"/></span><strong>passbank</strong></a>
-            {Array.from({ length: 11 }, (_, index) => <div className="portal-link-slot" key={index} aria-label={`링크 준비 영역 ${index + 2}`}>
+            {appShortcuts.map(({ page, title, image }) => <a key={page} className="portal-link-slot portal-app-link"
+              href={desktopLink('explorer', page)} onClick={event => {
+                if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                onNavigate(page);
+              }}>
+              <div className="portal-app-icon"><img width="56" height="56" src={image} alt=""/></div>
+              <strong>{title}</strong>
+            </a>)}
+            {Array.from({ length: 12 - appShortcuts.length }, (_, index) => <div className="portal-link-slot" key={index} aria-label={`링크 준비 영역 ${index + appShortcuts.length + 1}`}>
               <EmptySlot label="링크 아이콘 영역"/><span/>
             </div>)}
           </div>

@@ -1,27 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppWindow } from '../app-window';
+import { cbtExams } from '../../cbtExams.js';
 import '../../style/browser.css';
 import HelpPage from './HelpPage';
 import HomePage from './HomePage';
 import PassbankPage from './PassbankPage';
+import IdiocriticPage from './IdiocriticPage';
 
 const pages = [
-  { id: 'home', title: '홈', address: '@explorer://home', component: HomePage },
-  { id: 'help', title: '파일탐색기 도움말', address: '@explorer://help', component: HelpPage },
-  { id: 'passbank', title: 'passbank', address: '@explorer://passbank', component: PassbankPage },
+  { id: 'home', title: '홈', component: HomePage },
+  { id: 'help', title: '파일탐색기 도움말', component: HelpPage },
+  { id: 'passbank', title: 'cbt 문제은행', component: PassbankPage },
+  { id: 'idiocritic', title: 'Idiocritic', component: IdiocriticPage },
 ];
+const allPages = [...pages, ...cbtExams.map(exam => ({ id: exam.page, component: PassbankPage, exam }))];
 
 export default function BrowserWindow({ pageId = 'home', onPageChange, ...windowProps }) {
-  const initialPage = pages.some(page => page.id === pageId) ? pageId : 'home';
+  const initialPage = allPages.some(page => page.id === pageId) ? pageId : 'home';
   const [currentId, setCurrentId] = useState(initialPage);
   const [maximized, setMaximized] = useState(true);
   const currentRef = useRef(initialPage);
   const [history, setHistory] = useState({ items: [initialPage], index: 0 });
-  const currentPage = pages.find(page => page.id === currentId) || pages[0];
+  const currentPage = allPages.find(page => page.id === currentId) || pages[0];
   const Page = currentPage.component;
 
   const navigateTo = id => {
-    if (!pages.some(page => page.id === id) || currentRef.current === id) return;
+    if (currentRef.current === id || !allPages.some(page => page.id === id)) return;
     currentRef.current = id;
     setCurrentId(id);
     setHistory(previous => {
@@ -32,7 +36,7 @@ export default function BrowserWindow({ pageId = 'home', onPageChange, ...window
   };
 
   useEffect(() => {
-    if (!pages.some(page => page.id === pageId) || currentRef.current === pageId) return;
+    if (!allPages.some(page => page.id === pageId) || currentRef.current === pageId) return;
     currentRef.current = pageId;
     setCurrentId(pageId);
     setHistory(previous => {
@@ -54,10 +58,15 @@ export default function BrowserWindow({ pageId = 'home', onPageChange, ...window
     maximized={maximized} onMaximizedChange={setMaximized}>
     <div className="browser-frame">
       <div className="browser-toolbar" aria-label="브라우저 탐색 도구">
-        <button type="button" aria-label="뒤로" title="뒤로" disabled={history.index === 0} onClick={() => goToHistory(history.index - 1)}>←</button>
-        <button type="button" aria-label="앞으로" title="앞으로" disabled={history.index >= history.items.length - 1} onClick={() => goToHistory(history.index + 1)}>→</button>
-        <button type="button" aria-label="홈" title="홈" onClick={() => navigateTo('home')}>⌂</button>
-        <label className="browser-address"><span>주소</span><input readOnly value={currentPage.address} aria-label="현재 페이지 주소"/></label>
+        <button type="button" aria-label="뒤로" title="뒤로" disabled={history.index === 0} onClick={() => goToHistory(history.index - 1)}>
+          <span aria-hidden="true">←</span>
+        </button>
+        <button type="button" aria-label="앞으로" title="앞으로" disabled={history.index >= history.items.length - 1} onClick={() => goToHistory(history.index + 1)}>
+          <span aria-hidden="true">→</span>
+        </button>
+        <button type="button" aria-label="홈" title="Explorer 홈" onClick={() => navigateTo('home')}>
+          <span className="browser-home-icon" aria-hidden="true"/>
+        </button>
       </div>
       <div className={`browser-layout ${currentId !== 'help' ? 'browser-layout-home' : ''}`}>
         <nav className="browser-pages" aria-label="페이지 링크">
@@ -66,7 +75,7 @@ export default function BrowserWindow({ pageId = 'home', onPageChange, ...window
             aria-current={currentId === page.id ? 'page' : undefined} onClick={() => navigateTo(page.id)}>{page.title}</button>)}
         </nav>
         <main className="browser-page" key={currentId}>
-          <Page onNavigate={navigateTo}/>
+          <Page exam={currentPage.exam} onNavigate={navigateTo}/>
         </main>
       </div>
     </div>

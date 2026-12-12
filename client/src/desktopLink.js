@@ -1,3 +1,5 @@
+import { cbtExams } from './cbtExams.js';
+
 const appIds = ['explorer', 'documents', 'jukebox', 'welcome', 'auth'];
 
 export function readDesktopLink(search) {
@@ -5,7 +7,10 @@ export function readDesktopLink(search) {
   const app = params.get('app');
   if (!appIds.includes(app)) return { app: null, page: null };
   let page = params.get('page');
-  if (app === 'explorer') page = ['home', 'help', 'passbank'].includes(page) ? page : 'home';
+  if (app === 'explorer') {
+    if (page === 'bohemian-drift') page = 'idiocritic';
+    if (!['home', 'help', 'passbank', 'idiocritic'].includes(page) && !cbtExams.some(exam => exam.page === page)) page = 'home';
+  }
   else if (app === 'auth') page = page === 'signup' ? 'signup' : 'login';
   else if (app === 'documents') page = page || 'root';
   else page = null;

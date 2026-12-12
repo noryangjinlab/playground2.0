@@ -15,6 +15,14 @@ test('unknown apps and pages fall back safely', () => {
   assert.equal(desktopLink(undefined), '/');
 });
 
+test('CBT links distinguish the exam list and the selected qualification', () => {
+  const page = 'passbank/computer-level-1';
+  const url = desktopLink('explorer', page);
+  assert.equal(url, '/?app=explorer&page=passbank%2Fcomputer-level-1');
+  assert.deepEqual(readDesktopLink(url.slice(1)), { app: 'explorer', page });
+  assert.deepEqual(readDesktopLink('?app=explorer&page=passbank'), { app: 'explorer', page: 'passbank' });
+});
+
 test('sharing the active app discards other apps and private form or playback state', () => {
   const opened = readDesktopLink('?app=explorer&page=help&apps=documents,jukebox&password=secret&playing=true');
   assert.equal(desktopLink(opened.app, opened.page), '/?app=explorer&page=help');

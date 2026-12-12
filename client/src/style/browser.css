@@ -3,9 +3,28 @@
 .browser-toolbar { display: flex; align-items: center; gap: 4px; padding: 5px; border-bottom: 1px solid #808080; box-shadow: 0 1px #fff; }
 .browser-toolbar button, .browser-pages button { border: 1px solid #808080; border-radius: 0; background: #c0c0c0; color: #111; min-width: 30px; height: 27px; padding: 2px 7px; font: inherit; box-shadow: inset 1px 1px #fff, inset -1px -1px #404040; cursor: pointer; }
 .browser-toolbar button:disabled { color: #888; cursor: default; }
+.browser-toolbar button {
+  box-sizing: border-box;
+  display: grid;
+  flex: 0 0 30px;
+  width: 30px;
+  min-height: 0;
+  padding: 0;
+  place-items: center;
+  font-weight: 400;
+  line-height: 1;
+}
+.browser-home-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  clip-path: polygon(evenodd,
+    8px 1px, 15px 7px, 15px 15px, 1px 15px, 1px 7px, 8px 1px,
+    8px 2.3px, 2px 7.5px, 2px 14px, 14px 14px, 14px 7.5px, 8px 2.3px
+  );
+}
 .browser-toolbar button:active:not(:disabled), .browser-pages button:active { box-shadow: inset 1px 1px #404040, inset -1px -1px #fff; }
-.browser-address { display: flex; align-items: center; gap: 8px; flex: 1; margin-left: 5px; font-size: 11px; }
-.browser-address input { min-width: 0; width: 100%; height: 23px; border: 1px solid #808080; border-radius: 0; padding: 2px 7px; background: #fff; color: #111; font: 12px 'galmuri9', monospace; box-shadow: inset 1px 1px #404040, inset -1px -1px #fff; }
 .browser-layout { display: flex; flex: 1; min-height: 0; overflow: hidden; }
 .browser-pages { display: flex; flex: 0 0 170px; flex-direction: column; gap: 5px; padding: 10px 8px; border-right: 1px solid #808080; box-shadow: 1px 0 #fff; }
 .browser-pages strong { padding: 3px 4px 7px; }
@@ -91,7 +110,7 @@
 }
 
 /* Content sections use a flat portal layout, inside the browser frame. */
-.browser-home-page { background: #ece9e1; }
+.browser-home-page { background: #fff; }
 .portal-masthead { border: 0; border-bottom: 1px solid #aaa79f; box-shadow: none; padding: 8px 0 14px; }
 .portal-empty { border: 1px solid #c3c1b9; box-shadow: none; background: #dedcd5; }
 .portal-header-banner, .portal-side-banner, .portal-inline-banner { background: #d0d6de; border-color: #b9c2ce; }
@@ -100,7 +119,7 @@
 .portal-section-title { margin: 0 0 12px; padding: 0 0 7px; border-bottom: 2px solid #687b98; color: #163461; font: bold 12px Tahoma, sans-serif; }
 .portal-directory .portal-section-title { border-bottom-color: #244c88; }
 .portal-link-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: #cfcdc5; border: 1px solid #cfcdc5; }
-.portal-link-slot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 13px; min-height: 104px; padding: 12px 6px; background: #f5f3ed; }
+.portal-link-slot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 13px; min-height: 104px; padding: 12px 6px; background: #fff; }
 .portal-link-slot .portal-empty { width: 38px; height: 38px; }
 .portal-link-slot > span { width: 65%; max-width: 65px; height: 5px; background: #d0cec7; }
 .portal-news-column { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
@@ -182,11 +201,23 @@
   .app-window.win98-window.browser-window:not(.is-maximized) { --browser-top: 16px; }
 }
 
-.portal-passbank-link { color: #163461; text-decoration: none; text-align: center; }
-.portal-passbank-link strong { font-size: 10px; font-weight: normal; }
-.portal-passbank-link:hover { background: #e0e7ef; }
-.portal-passbank-link:focus-visible { outline: 2px solid #244c88; outline-offset: -3px; }
-.passbank-page { display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
-.passbank-page iframe { display: block; width: 100%; height: 100%; min-height: 0; border: 0; background: #f4f1ea; }
-.portal-passbank-link > .portal-passbank-logo { display: block; position: relative; width: 100%; max-width: 160px; height: auto; aspect-ratio: 3 / 1; overflow: hidden; background: transparent; }
-.portal-passbank-logo img { position: absolute; left: 0; top: 0; width: 100%; height: auto; transform: translateY(-32%); }
+.portal-app-link { display: grid; grid-template-rows: auto auto; align-content: center; gap: 8px; color: #163461; text-decoration: none; text-align: center; }
+.portal-app-icon { display: flex; align-items: center; justify-content: center; min-width: 0; }
+.portal-app-icon img { display: block; max-width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
+.portal-app-link strong { align-self: start; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.portal-app-link:hover { background: #e0e7ef; }
+.portal-app-link:focus-visible { outline: 2px solid #244c88; outline-offset: -3px; }
+.passbank-page { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: #fff; color: #163461; }
+.passbank-page iframe { display: block; flex: 1; width: 100%; min-height: 0; border: 0; background: #fff; }
+.passbank-selection { box-sizing: border-box; width: min(100%, 760px); min-height: 0; overflow: auto; margin-inline: auto; padding: clamp(20px, 6vw, 52px); }
+.passbank-selection h1 { margin: 0; font-size: clamp(24px, 5vw, 36px); }
+.passbank-selection p { margin: 10px 0 24px; color: #4b5563; }
+.passbank-exams { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.passbank-exams button, .passbank-exam-toolbar button { min-width: 0; height: auto; border: 1px solid #b9c2ce; border-radius: 4px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+.passbank-exams button { display: grid; gap: 5px; padding: 16px; text-align: left; }
+.passbank-exams button strong { font-size: 16px; }
+.passbank-exams button span { color: #4b5563; font-size: 13px; }
+.passbank-exams button:hover, .passbank-exam-toolbar button:hover { background: #eef4fa; border-color: #244c88; }
+.passbank-exams button:focus-visible, .passbank-exam-toolbar button:focus-visible { outline: 2px solid #244c88; outline-offset: 2px; }
+.passbank-exam-toolbar { flex: none; padding: 6px 10px; border-bottom: 1px solid #d4dbe3; }
+.passbank-exam-toolbar button { padding: 4px 10px; }
