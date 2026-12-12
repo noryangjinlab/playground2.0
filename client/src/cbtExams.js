@@ -20,4 +20,11 @@ export const cbtExams = [
     detail: '필기',
     path: '/passbank/information-security-engineer.html?theme=light',
   },
+  {
+    page: 'passbank/information-communications-engineer',
+    sharePath: '/cbt/information-communications-engineer/',
+    title: '정보통신기사',
+    detail: '필기',
+    path: '/passbank/information-communications-engineer.html?theme=light',
+  },
 ];

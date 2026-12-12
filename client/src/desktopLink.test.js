@@ -17,7 +17,7 @@ test('unknown apps and pages fall back safely', () => {
 });
 
 test('CBT links distinguish the exam list and the selected qualification', () => {
-  for (const slug of ['computer-level-1', 'electrical-engineer', 'information-security-engineer']) {
+  for (const slug of ['computer-level-1', 'electrical-engineer', 'information-security-engineer', 'information-communications-engineer']) {
     const page = `passbank/${slug}`;
     const url = desktopLink('explorer', page);
     assert.equal(url, `/cbt/${slug}/`);
