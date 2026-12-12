@@ -5,7 +5,7 @@ import PhotoAlbum from './PhotoAlbum';
 const appShortcuts = [
   { page: 'passbank', title: 'cbt 문제은행', image: '/logo/cbt.png' },
   { page: 'idiocritic', title: 'Idiocritic', image: '/logo/abbey-road.png' },
-  { href: 'https://bluetrainseoul.com/', title: 'BLUE TRAIN', image: '/logo/bluetrain.png' },
+  { href: 'https://bluetrainseoul.com/', title: 'BLUE TRAIN · 서울 재즈바', image: '/logo/bluetrain.png' },
 ];
 
 function weatherLabel(code) {
