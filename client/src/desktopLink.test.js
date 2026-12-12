@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { desktopLink, readDesktopLink } from './desktopLink.js';
 
 test('links restore one app and its page', () => {
-  for (const [app, page] of [['explorer', 'help'], ['explorer', 'passbank'], ['documents', '문서 / ? & #'], ['auth', 'signup'], ['jukebox', null], ['welcome', null]]) {
-    assert.deepEqual(readDesktopLink(desktopLink(app, page).slice(1)), { app, page });
+  for (const [app, page] of [['explorer', 'help'], ['explorer', 'passbank'], ['explorer', 'idiocritic'], ['documents', '문서 / ? & #'], ['auth', 'signup'], ['jukebox', null], ['welcome', null]]) {
+    const { search, pathname } = new URL(desktopLink(app, page), 'https://noryangjinlab.org');
+    assert.deepEqual(readDesktopLink(search, pathname), { app, page });
   }
 });
 
@@ -18,8 +19,9 @@ test('unknown apps and pages fall back safely', () => {
 test('CBT links distinguish the exam list and the selected qualification', () => {
   const page = 'passbank/computer-level-1';
   const url = desktopLink('explorer', page);
-  assert.equal(url, '/?app=explorer&page=passbank%2Fcomputer-level-1');
-  assert.deepEqual(readDesktopLink(url.slice(1)), { app: 'explorer', page });
+  assert.equal(url, '/cbt/computer-level-1/');
+  assert.deepEqual(readDesktopLink('', url), { app: 'explorer', page });
+  assert.deepEqual(readDesktopLink('?app=explorer&page=passbank%2Fcomputer-level-1'), { app: 'explorer', page });
   assert.deepEqual(readDesktopLink('?app=explorer&page=passbank'), { app: 'explorer', page: 'passbank' });
 });
 

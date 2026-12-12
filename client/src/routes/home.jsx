@@ -19,7 +19,7 @@ function Icon({ type }) {
   return <img className="desktop-icon-art" src={`/images/icon/${iconFiles[type]}`} alt="" draggable={false}/>;
 }
 export default function Home() {
-  const [initialLink] = useState(() => readDesktopLink(window.location.search));
+  const [initialLink] = useState(() => readDesktopLink(window.location.search, window.location.pathname));
   const [audioState, onAudioChange] = useState(initialLink.app === 'jukebox' ? 2 : 1);
   const [welcomeState, setWelcomeState] = useState(initialLink.app === 'welcome' ? 'open' : 'closed');
   const [documentsState, setDocumentsState] = useState(initialLink.app === 'documents' ? 'open' : 'closed');

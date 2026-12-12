@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { desktopLink } from '../../desktopLink';
+import PhotoAlbum from './PhotoAlbum';
 
 const appShortcuts = [
   { page: 'passbank', title: 'cbt 문제은행', image: '/logo/cbt.png' },
@@ -121,10 +122,7 @@ export default function HomePage({ onNavigate }) {
         </div>
         <EmptySlot className="portal-inline-banner" label="중간 배너 광고 영역"/>
         <div className="portal-bottom-row">
-        <PortalSection title="연구실 갤러리" className="portal-secondary-gallery">
-          <EmptySlot className="portal-gallery" label="갤러리 영역"/>
-          <div className="portal-thumbnails">{Array.from({ length: 4 }, (_, index) => <EmptySlot key={index} label="썸네일 영역"/>)}</div>
-        </PortalSection>
+          <PortalSection title="사진첩" className="portal-secondary-gallery"><PhotoAlbum/></PortalSection>
           <PortalSection title="Calendar" className="portal-secondary-calendar"><Calendar/></PortalSection>
           <PortalSection title="날씨" className="portal-weather"><Weather/></PortalSection>
         </div>

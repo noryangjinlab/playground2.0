@@ -1,7 +1,9 @@
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 
+export const apiUrl = endpoint => `${BASE_URL}${endpoint}`
+
 export const fetchApi = async (endpoint, options = {}) => {
-  const url = `${BASE_URL}${endpoint}`
+  const url = apiUrl(endpoint)
 
   const isFormData = options.body instanceof FormData
 
