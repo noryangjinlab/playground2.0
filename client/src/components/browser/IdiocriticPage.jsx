@@ -92,7 +92,6 @@ export default function IdiocriticPage() {
     <div className="drift-shell">
       <header className="drift-header">
         <h1>Idiocritic</h1>
-        <p>앨범, 만화, 애니메이션, 소설, 영화에 대한 개인 평점.</p>
       </header>
       <div className="drift-toolbar">
         <nav aria-label="리뷰 분야">

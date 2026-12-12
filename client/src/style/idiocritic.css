@@ -21,9 +21,8 @@
 }
 
 .drift-shell { max-width: 960px; margin: auto; padding: clamp(18px, 5vw, 60px); }
-.drift-header { border-top: 4px solid #233e36; padding: 24px 0 28px; }
+.drift-header { padding-bottom: 28px; }
 .drift-header h1 { margin: 0; color: #233e36; font-size: clamp(32px, 7vw, 72px); line-height: 1; font-weight: 400; }
-.drift-header p { margin: 14px 0 0; color: #53564c; }
 .drift-toolbar, .drift-toolbar nav, .drift-review footer, .drift-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .drift-toolbar { justify-content: space-between; padding: 12px 0; border-block: 1px solid #c8c1b2; }
 .drift-page button { min-width: 0; min-height: 34px; padding: 4px 12px; border: 1px solid #a59f91; border-radius: 3px; background: #fffaf1; color: #233e36; font: inherit; cursor: pointer; }
