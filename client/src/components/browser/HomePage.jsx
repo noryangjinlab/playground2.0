@@ -5,6 +5,7 @@ import PhotoAlbum from './PhotoAlbum';
 const appShortcuts = [
   { page: 'passbank', title: 'cbt 문제은행', image: '/logo/cbt.png' },
   { page: 'idiocritic', title: 'Idiocritic', image: '/logo/abbey-road.png' },
+  { href: 'https://bluetrainseoul.com/', title: 'BLUE TRAIN', image: '/logo/bluetrain.png' },
 ];
 
 function weatherLabel(code) {
@@ -100,8 +101,9 @@ export default function HomePage({ onNavigate }) {
       <div className="portal-main-grid">
         <PortalSection title="Link Directory" className="portal-directory" hideTitle>
           <div className="portal-link-grid">
-            {appShortcuts.map(({ page, title, image }) => <a key={page} className="portal-link-slot portal-app-link"
-              href={desktopLink('explorer', page)} onClick={event => {
+            {appShortcuts.map(({ page, href, title, image }) => <a key={page || href} className="portal-link-slot portal-app-link"
+              href={href || desktopLink('explorer', page)} target={href ? '_blank' : undefined}
+              rel={href ? 'noopener noreferrer' : undefined} onClick={href ? undefined : event => {
                 if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                 event.preventDefault();
                 onNavigate(page);
