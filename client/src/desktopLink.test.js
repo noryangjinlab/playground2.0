@@ -17,11 +17,13 @@ test('unknown apps and pages fall back safely', () => {
 });
 
 test('CBT links distinguish the exam list and the selected qualification', () => {
-  const page = 'passbank/computer-level-1';
-  const url = desktopLink('explorer', page);
-  assert.equal(url, '/cbt/computer-level-1/');
-  assert.deepEqual(readDesktopLink('', url), { app: 'explorer', page });
-  assert.deepEqual(readDesktopLink('?app=explorer&page=passbank%2Fcomputer-level-1'), { app: 'explorer', page });
+  for (const slug of ['computer-level-1', 'electrical-engineer', 'information-security-engineer']) {
+    const page = `passbank/${slug}`;
+    const url = desktopLink('explorer', page);
+    assert.equal(url, `/cbt/${slug}/`);
+    assert.deepEqual(readDesktopLink('', url), { app: 'explorer', page });
+    assert.deepEqual(readDesktopLink(`?app=explorer&page=${encodeURIComponent(page)}`), { app: 'explorer', page });
+  }
   assert.deepEqual(readDesktopLink('?app=explorer&page=passbank'), { app: 'explorer', page: 'passbank' });
 });
 

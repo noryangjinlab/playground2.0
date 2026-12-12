@@ -7,6 +7,14 @@ export const sitePreview = {
   image: '/logo/favicon1.png',
 };
 
+const cbtPreview = {
+  page: 'passbank',
+  path: '/cbt/',
+  title: 'cbt 문제은행',
+  description: 'cbt 문제은행 @noryangjinLAB™',
+  image: '/logo/cbt.png',
+};
+
 export const explorerSharePages = [
   {
     page: 'idiocritic',
@@ -15,11 +23,6 @@ export const explorerSharePages = [
     description: '',
     image: '/logo/abbey-road.png',
   },
-  {
-    page: 'passbank',
-    path: '/cbt/',
-    title: 'cbt 문제은행',
-    description: 'cbt 문제은행 @noryangjinLAB™',
-    image: '/logo/cbt.png',
-  },
+  cbtPreview,
+  ...cbtExams.map(exam => ({ ...cbtPreview, page: exam.page, path: exam.sharePath })),
 ];
