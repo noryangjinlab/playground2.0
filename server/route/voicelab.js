@@ -368,6 +368,7 @@ module.exports = function createVoiceLabRouter(
     if (req.file) await fs.remove(req.file.path).catch(() => {});
     if (res.headersSent) return next(error);
     const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : error instanceof multer.MulterError ? 400 : error.status || error.statusCode || 500;
+    if (status >= 500) console.error('현태로이드 요청 실패:', req.method, req.originalUrl, error);
     res.status(status).json({
       message: error.code === 'LIMIT_FILE_SIZE' ? '파일이 너무 큽니다. 노래는 한 파일에 500MB까지 올릴 수 있습니다.'
         : status === 413 ? '녹음이 너무 깁니다. 문장 하나는 30MB까지 저장할 수 있습니다.' : status >= 500 ? '현태로이드 저장 중 오류가 발생했습니다.' : error.message,

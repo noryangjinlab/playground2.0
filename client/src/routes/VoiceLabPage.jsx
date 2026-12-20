@@ -5,6 +5,7 @@ import '../style/voicelab.css';
 
 const appName = '현태로이드';
 const songGoal = 20;
+const tooLargeForProxy = '서버 업로드 용량 제한(413)에 걸렸습니다. nginx client_max_body_size를 확인해 주세요.';
 const isWave = file => /\.wave?$/i.test(file.name);
 const versioned = (endpoint, version, download) => apiUrl(`${endpoint}?v=${encodeURIComponent(version)}${download ? '&download=1' : ''}`);
 const takeUrl = (number, version, download) => versioned(`/voicelab/recordings/${number}`, version, download);
@@ -23,7 +24,7 @@ function sendSong(method, endpoint, file, onProgress) {
     request.upload.onprogress = event => { if (event.lengthComputable) onProgress(event.loaded / event.total); };
     request.onload = () => {
       if (request.status >= 200 && request.status < 300) resolve(request.response);
-      else reject(Object.assign(new Error(request.response?.message || (request.status === 413 ? '파일이 너무 큽니다.' : `업로드 실패 (${request.status})`)), { status: request.status }));
+      else reject(Object.assign(new Error(request.response?.message || (request.status === 413 ? tooLargeForProxy : `업로드 실패 (${request.status})`)), { status: request.status }));
     };
     request.onerror = () => reject(new Error('네트워크 오류로 업로드하지 못했습니다.'));
     request.send(body);
@@ -125,7 +126,7 @@ function RecordTab({ sentences, recordings, current, setCurrent, onSaved, input,
       if (!clipped && !quiet && current < sentences.length - 1) setCurrent(current + 1);
     } catch (failure) {
       if (failure.status === 401) onSessionExpired();
-      else setStatus({ text: `저장 실패: ${failure.message}`, error: true });
+      else setStatus({ text: `저장 실패: ${failure.status === 413 ? tooLargeForProxy : failure.message}`, error: true });
     }
   }, [input, number, current, sentences.length, setCurrent, onSaved, onSessionExpired]);
 
