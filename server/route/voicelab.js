@@ -127,7 +127,7 @@ function songTitle(value) {
 }
 
 module.exports = function createVoiceLabRouter(
-  directory = process.env.VOICELAB_DATA_DIR || path.join(__dirname, '../../client/data/voicelab'),
+  directory = process.env.VOICELAB_DATA_DIR || path.join(__dirname, '../data/voicelab'),
   accessCode = process.env.VOICELAB_CODE,
 ) {
   const router = express.Router();
