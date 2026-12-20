@@ -57,6 +57,7 @@ app.use('/api/host', hostRouter);
 app.use('/api/jukebox', require('./route/jukebox')());
 app.use('/api/photo-album', require('./route/photo-album')());
 app.use('/api/bohemian-drift', require('./route/idiocritic')());
+app.use('/api/voicelab', require('./route/voicelab')());
 
 app.use((req, res, next) => {
 
@@ -64,7 +65,7 @@ app.use((req, res, next) => {
   
   if (req.method !== 'GET' && req.method !== 'HEAD') return next();
   if (req.path.startsWith('/api')) return next();
-  if (/^\/admin\/bugcity(?:\/members)?\/?$/.test(req.path)) res.set('X-Robots-Tag', 'noindex');
+  if (/^\/(?:admin\/bugcity(?:\/members)?|hyuntaeroid)\/?$/.test(req.path)) res.set('X-Robots-Tag', 'noindex');
 
   res.sendFile(path.join(clientBuildPath, 'index.html'));
 });
