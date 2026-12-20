@@ -349,7 +349,7 @@ module.exports = function createVoiceLabRouter(
       const csv = rows => Buffer.from(`${rows.join('\n')}\n`);
       res.set({
         'Content-Type': 'application/zip',
-        'Content-Disposition': `attachment; filename="hyuntaeroid.zip"; filename*=UTF-8''${encodeURIComponent('현태로이드.zip')}`,
+        'Content-Disposition': `attachment; filename="hyuntaeloid.zip"; filename*=UTF-8''${encodeURIComponent('현태로이드.zip')}`,
         'Cache-Control': 'no-store',
       });
       await writeZip(res, [
