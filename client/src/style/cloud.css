@@ -1,0 +1,15 @@
+.cloud-window .explorer-toolbar { flex-wrap: wrap; }
+.cloud-window .explorer-toolbar button { white-space: nowrap; }
+.cloud-window .explorer-address { min-width: 100px; }
+.cloud-window progress { align-self: center; width: min(40%, 180px); height: 16px; accent-color: #000080; }
+.cloud-heading { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cloud-list { flex: 1; min-height: 0; overflow: auto; padding: 4px; }
+.cloud-list p { color: #555; line-height: 1.7; text-align: center; margin: 24px 6px; }
+.cloud-list [role="alert"] { color: maroon; }
+.cloud-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 4px; border-bottom: 1px solid #eee; }
+.cloud-row:hover { background: #eef4ff; }
+.cloud-row .cloud-name { display: flex; align-items: center; gap: 6px; flex: 1 1 90px; min-width: 0; border: 0; background: transparent; color: #111; text-align: left; text-decoration: none; overflow-wrap: anywhere; padding: 3px; cursor: pointer; }
+.cloud-row .cloud-name:hover { color: navy; text-decoration: underline; }
+.cloud-name img { width: 16px; height: 16px; image-rendering: pixelated; }
+.cloud-row > span { font-size: 11px; color: #555; }
+.cloud-row .win98-button { min-width: 0; padding: 3px 8px; }

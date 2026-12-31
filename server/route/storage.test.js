@@ -1,0 +1,117 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const express = require('express');
+const fs = require('fs-extra');
+const path = require('node:path');
+const cloud = require('./cloud');
+const reviews = require('./idiocritic');
+
+test('admin provisioning, member storage and review uploads', async t => {
+  const root = await fs.mkdtemp(path.join(require('node:os').tmpdir(), 'storage-test-'));
+  const app = express();
+  app.use(express.json());
+  const users = [
+    { username: 'one', id: 1, name: 'One', nickname: 'First', password: 'hidden' },
+    { username: 'two', name: 'Two', nickname: 'Second', password: 'hidden' },
+  ];
+  const db = {
+    async execute(sql, params) {
+      assert.match(sql, /FROM users/);
+      return [params ? users.filter(user => user.username === params[0]) : users];
+    },
+  };
+  app.use((req, res, next) => {
+    const member = users.find(user => user.username === req.get('member'));
+    if (req.get('admin')) req.session = { username: process.env.ADMIN_ID || 'admin0106' };
+    else if (member) req.session = { username: member.username, cloudKey: cloud.accountKey(member) };
+    next();
+  });
+  const storage = path.join(root, 'files');
+  app.use('/files', cloud(storage, db, 4));
+  app.use('/reviews', reviews(root, path.join(root, 'photos')));
+  const server = app.listen(0, '127.0.0.1');
+  t.after(async () => { server.close(); await fs.remove(root); });
+  await require('node:events').once(server, 'listening');
+  const request = (url, options) => fetch('http://127.0.0.1:' + server.address().port + url, options);
+  const headers = { member: 'one', 'Content-Type': 'application/octet-stream' };
+  const put = () => request('/files?name=test', { method: 'PUT', headers, body: 'abcd' });
+  assert.equal((await request('/files')).status, 401);
+  const admin = { admin: 'yes', 'Content-Type': 'application/json' };
+  const folders = '/files/admin/folders';
+  const create = (username, actor = admin) => request(folders, {
+    method: 'POST', headers: actor, body: JSON.stringify({ username }),
+  });
+  const list = async () => (await request(folders, { headers: admin })).json();
+
+  assert.equal((await request(folders, { headers })).status, 403);
+  assert.equal((await create('one', { ...headers, 'Content-Type': 'application/json' })).status, 403);
+  assert.equal((await create('missing')).status, 404);
+  assert.equal((await request('/files', { headers })).status, 403);
+  assert.equal((await put()).status, 403);
+  assert.equal((await request('/files/folders', { method: 'POST', headers: { member: 'one' } })).status, 403);
+  assert.deepEqual((await list()).members, [
+    { username: 'one', name: 'One', nickname: 'First', ready: false },
+    { username: 'two', name: 'Two', nickname: 'Second', ready: false },
+  ]);
+  assert.equal(await fs.pathExists(storage), false);
+  assert.equal((await create('one')).status, 201);
+  assert.deepEqual((await list()).members.map(member => member.ready), [true, false]);
+
+  const first = await put();
+  assert.equal(first.status, 201);
+  const file = '/files/' + (await first.json()).id;
+  assert.equal((await create('one')).status, 200);
+  assert.equal((await put()).status, 413);
+  assert.equal((await request(file, { headers: { member: 'two' } })).status, 403);
+  assert.equal((await request(file, { method: 'DELETE', headers: { member: 'two' } })).status, 403);
+  assert.equal((await create('two')).status, 201);
+  assert.equal((await request(file, { headers: { member: 'two' } })).status, 404);
+  assert.equal(await (await request(file, { headers })).text(), 'abcd');
+  assert.equal((await request(file, { method: 'DELETE', headers })).status, 204);
+  assert.equal((await (await request('/files', { headers })).json()).used, 0);
+  const mkdir = (name, parentId, member = 'one') => request('/files/folders', {
+    method: 'POST', headers: { member, 'Content-Type': 'application/json' }, body: JSON.stringify({ name, parentId }),
+  });
+  const parent = await (await mkdir('자료')).json();
+  assert.equal(parent.parentId, 'root');
+  assert.equal((await mkdir('자료')).status, 409);
+  assert.equal((await mkdir('자료', parent.id, 'two')).status, 404);
+  const child = await (await mkdir('사진', parent.id)).json();
+  assert.equal(child.parentId, parent.id);
+  const remove = id => request('/files/' + id, { method: 'DELETE', headers });
+  assert.equal((await remove(parent.id)).status, 409);
+  assert.equal((await request('/files/' + child.id, { headers })).status, 404);
+  const nestedUpload = () => request('/files?name=nested&parentId=' + child.id, { method: 'PUT', headers, body: 'xyz' });
+  const nested = await (await nestedUpload()).json();
+  assert.equal(nested.parentId, child.id);
+  assert.equal((await put()).status, 413);
+  assert.equal((await remove(child.id)).status, 409);
+  const inventory = await (await request('/files', { headers })).json();
+  assert.equal(inventory.folders.length, 2);
+  assert.equal(inventory.files[0].parentId, child.id);
+  assert.equal(inventory.used, 3);
+  assert.equal((await remove(nested.id)).status, 204);
+  assert.equal((await remove(child.id)).status, 204);
+  assert.equal((await nestedUpload()).status, 404);
+  assert.equal((await remove(parent.id)).status, 204);
+
+  const body = new FormData();
+  body.set('title', 'album');
+  body.set('category', 'album');
+  body.set('rating', '0.5');
+  body.set('photo', new Blob([Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==','base64')]), 'cover.gif');
+  const created = await request('/reviews', { method: 'POST', headers: { admin: 'yes' }, body });
+  assert.equal(created.status, 201);
+  const { review } = await created.json();
+  assert.equal(review.rating, 0.5);
+  assert.equal((await request('/reviews/photos/' + review.photo)).status, 200);
+  body.delete('photo');
+  body.set('rating', '9.25');
+  const patch = () => request('/reviews/' + review.id, { method: 'PATCH', headers: { admin: 'yes' }, body });
+  assert.equal((await patch()).status, 400);
+  body.set('rating', '10');
+  assert.equal((await (await patch()).json()).review.photo, review.photo);
+  body.set('remove', 'true');
+  assert.equal((await patch()).status, 200);
+  assert.equal(await fs.pathExists(path.join(root, 'photos', review.photo)), false);
+});

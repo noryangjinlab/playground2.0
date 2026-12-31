@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import documentIcons from 'virtual:document-icons';
 
-export default function DocumentMenuBar({ canExport, exporting, onExport, maximized, onMaximize, onRestore, onMinimize, onClose, showIcons, canChooseIcon, selectedIcon, onChooseIcon, onHelp }) {
+export default function DocumentMenuBar({ fileItems, canExport, exporting, onExport, maximized, onMaximize, onRestore, onMinimize, onClose, showIcons, canChooseIcon, selectedIcon, onChooseIcon, onHelp }) {
   const [open, setOpen] = useState(null);
   const root = useRef(null);
   const id = useId();
   const menus = [
-    { label: '파일(F)', items: [
+    { label: '파일(F)', items: fileItems ?? [
       { label: '이미지로 내보내기…', icon: '▧', disabled: !canExport || exporting, action: () => onExport('png') },
       { label: 'PDF로 내보내기…', icon: '▤', disabled: !canExport || exporting, action: () => onExport('pdf') },
     ] },
@@ -14,7 +14,7 @@ export default function DocumentMenuBar({ canExport, exporting, onExport, maximi
       { label: '최소화(N)', icon: '▁', disabled: !onMinimize, action: onMinimize },
       { label: '최대화(X)', icon: '□', disabled: maximized, action: onMaximize },
       { label: '이전 크기로(R)', icon: '▣', disabled: !maximized, action: onRestore },
-      { label: '닫기(C)', icon: '×', separator: true, action: onClose },
+      { label: '닫기(C)', icon: '×', separator: true, disabled: !onClose, action: onClose },
     ] },
     ...(showIcons ? [{ label: '아이콘(I)', icons: true, disabled: !canChooseIcon, items: documentIcons.map(icon => ({
       label: icon.name, image: icon.url, checked: icon.url === (selectedIcon || '/images/icon/file_lines.png'), action: () => onChooseIcon(icon.url),
@@ -62,6 +62,6 @@ export default function DocumentMenuBar({ canExport, exporting, onExport, maximi
         </div>)}
       </div>}
     </div>)}
-    <button type="button" className="explorer-menu-trigger" onClick={() => { setOpen(null); onHelp?.(); }}>도움말(H)</button>
+    {onHelp && <button type="button" className="explorer-menu-trigger" onClick={() => { setOpen(null); onHelp(); }}>도움말(H)</button>}
   </div>;
 }

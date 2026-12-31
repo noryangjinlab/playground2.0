@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { desktopLink, readDesktopLink } from '../desktopLink';
 import AudioPlayer from '../components/jukebox/AudioPlayer';
+import CloudWindow from '../components/CloudWindow';
 import DocumentWindow from '../components/document/DocumentWindow';
 import AuthWindow from '../components/AuthWindow';
 import BrowserWindow from '../components/browser/BrowserWindow';
@@ -9,6 +10,7 @@ import '../style/desktop.css';
 
 const iconFiles = {
   computer: 'my_computer.png',
+  notes: 'file_lines.png',
   folder: 'directory_open_1.png',
   music: 'audio_cd.png',
   net: 'i_explorer.png',
@@ -22,14 +24,15 @@ export default function Home() {
   const [initialLink] = useState(() => readDesktopLink(window.location.search, window.location.pathname));
   const [audioState, onAudioChange] = useState(initialLink.app === 'jukebox' ? 2 : 1);
   const [welcomeState, setWelcomeState] = useState(initialLink.app === 'welcome' ? 'open' : 'closed');
+  const [cloudState, setCloudState] = useState(initialLink.app === 'cloud' ? 'open' : 'closed');
   const [documentsState, setDocumentsState] = useState(initialLink.app === 'documents' ? 'open' : 'closed');
   const [authState, setAuthState] = useState(initialLink.app === 'auth' ? 'open' : 'closed');
   const [browserState, setBrowserState] = useState(initialLink.app === 'explorer' ? 'open' : 'closed');
   const [browserPage, setBrowserPage] = useState(initialLink.app === 'explorer' ? initialLink.page : 'home');
   const [documentPage, setDocumentPage] = useState(initialLink.app === 'documents' ? initialLink.page : 'root');
   const [authPage, setAuthPage] = useState(initialLink.app === 'auth' ? initialLink.page : 'login');
-  const { bringToFront, windowLayer, getActiveWindow } = useWindowStack(['welcome', 'documents', 'music', 'auth', 'browser']);
-  const activeWindow = getActiveWindow(id => id === 'welcome' ? welcomeState === 'open' : id === 'documents' ? documentsState === 'open' : id === 'auth' ? authState === 'open' : id === 'browser' ? browserState === 'open' : audioState === 2);
+  const { bringToFront, windowLayer, getActiveWindow } = useWindowStack(['welcome', 'cloud', 'documents', 'music', 'auth', 'browser']);
+  const activeWindow = getActiveWindow(id => id === 'cloud' ? cloudState === 'open' : id === 'welcome' ? welcomeState === 'open' : id === 'documents' ? documentsState === 'open' : id === 'auth' ? authState === 'open' : id === 'browser' ? browserState === 'open' : audioState === 2);
   useEffect(() => {
     const app = activeWindow === 'browser' ? 'explorer' : activeWindow === 'music' ? 'jukebox' : activeWindow;
     const page = app === 'explorer' ? browserPage : app === 'documents' ? documentPage : app === 'auth' ? authPage : null;
@@ -41,6 +44,7 @@ export default function Home() {
   const activateBrowser = () => { setBrowserState('open'); bringToFront('browser'); };
   const openBrowser = (page = 'home') => { setBrowserPage(page); activateBrowser(); };
   const openWelcome = () => { setWelcomeState('open'); bringToFront('welcome'); };
+  const openCloud = () => { setCloudState('open'); bringToFront('cloud'); };
   const openDocuments = () => { setDocumentsState('open'); bringToFront('documents'); };
   const openDocument = id => { setDocumentPage(id); openDocuments(); };
   const openAuth = () => { setAuthState('open'); bringToFront('auth'); };
@@ -94,7 +98,8 @@ export default function Home() {
     {selectionBox && <div className="desktop-selection-box" style={selectionBox} aria-hidden="true"/>}
     <nav className="desktop-shortcuts" aria-label="바탕화면 바로가기">
       <button data-desktop-icon="computer" className={iconClass('computer')} onClick={event => selectIcon(event, 'computer', openWelcome)}><Icon type="computer"/><span>내 컴퓨터</span></button>
-      <button data-desktop-icon="folder" className={iconClass('folder')} onClick={event => selectIcon(event, 'folder', openDocuments)}><Icon type="folder"/><span>파일탐색기</span></button>
+      <button data-desktop-icon="folder" className={iconClass('folder')} onClick={event => selectIcon(event, 'folder', openCloud)}><Icon type="folder"/><span>파일탐색기</span></button>
+      <button data-desktop-icon="notes" className={iconClass('notes')} onClick={event => selectIcon(event, 'notes', openDocuments)}><Icon type="notes"/><span>메모장</span></button>
       <button data-desktop-icon="music" className={iconClass('music')} onClick={event => selectIcon(event, 'music', openMusic)}><Icon type="music"/><span>jukebox</span></button>
       <button data-desktop-icon="net" className={iconClass('net')} onClick={event => selectIcon(event, 'net', openBrowser)}><Icon type="net"/><span>@explorer</span></button>
       <button data-desktop-icon="login" className={iconClass('login')} onClick={event => selectIcon(event, 'login', openAuth)}><Icon type="login"/><span>로그인 체계</span></button>
@@ -131,13 +136,15 @@ export default function Home() {
       </AppWindow>}
     </div>
     <AudioPlayer props={audioState} onSend={onAudioChange} zIndex={windowLayer('music')} onActivate={() => bringToFront('music')}/>
+    {cloudState !== 'closed' && <CloudWindow onLogin={openAuth} minimized={cloudState === 'minimized'} zIndex={windowLayer('cloud')} onActivate={() => bringToFront('cloud')} onMinimize={() => setCloudState('minimized')} onClose={() => setCloudState('closed')}/> }
     {documentsState !== 'closed' && <DocumentWindow pageId={documentPage} onPageChange={setDocumentPage} onHelp={() => openBrowser('help')} minimized={documentsState === 'minimized'} zIndex={windowLayer('documents')} onActivate={() => bringToFront('documents')} onMinimize={() => setDocumentsState('minimized')} onClose={() => setDocumentsState('closed')}/>}
     {browserState !== 'closed' && <BrowserWindow pageId={browserPage} onPageChange={setBrowserPage} minimized={browserState === 'minimized'} zIndex={windowLayer('browser')} onActivate={() => bringToFront('browser')} onMinimize={() => setBrowserState('minimized')} onClose={() => setBrowserState('closed')}/>}
     {authState !== 'closed' && <AuthWindow initialMode={authPage} onPageChange={setAuthPage} minimized={authState === 'minimized'} zIndex={windowLayer('auth')} onActivate={() => bringToFront('auth')} onMinimize={() => setAuthState('minimized')} onClose={() => setAuthState('closed')}/>}
     <footer className="win98-taskbar">
       {browserState !== 'closed' && <button className={`win98-button task-button ${activeWindow === 'browser' ? 'pressed' : ''}`} onClick={() => activeWindow === 'browser' ? setBrowserState('minimized') : activateBrowser()}><Icon type="net"/><span>@explorer</span></button>}
       {authState !== 'closed' && <button className={`win98-button task-button ${activeWindow === 'auth' ? 'pressed' : ''}`} onClick={() => activeWindow === 'auth' ? setAuthState('minimized') : openAuth()}><Icon type="login"/><span>로그인 체계</span></button>}
-      {documentsState !== 'closed' && <button className={`win98-button task-button ${activeWindow === 'documents' ? 'pressed' : ''}`} onClick={() => activeWindow === 'documents' ? setDocumentsState('minimized') : openDocuments()}><Icon type="folder"/><span>파일탐색기</span></button>}
+      {cloudState !== 'closed' && <button className={`win98-button task-button ${activeWindow === 'cloud' ? 'pressed' : ''}`} onClick={() => activeWindow === 'cloud' ? setCloudState('minimized') : openCloud()}><Icon type="folder"/><span>파일탐색기</span></button>}
+      {documentsState !== 'closed' && <button className={`win98-button task-button ${activeWindow === 'documents' ? 'pressed' : ''}`} onClick={() => activeWindow === 'documents' ? setDocumentsState('minimized') : openDocuments()}><Icon type="notes"/><span>메모장</span></button>}
       {welcomeState !== 'closed' && <button className={`win98-button task-button ${activeWindow === 'welcome' ? 'pressed' : ''}`} onClick={() => activeWindow === 'welcome' ? setWelcomeState('minimized') : openWelcome()}><Icon type="computer"/><span>Welcome</span></button>}
       {audioState !== 1 && <button className={`win98-button task-button ${activeWindow === 'music' ? 'pressed' : ''}`} onClick={() => activeWindow === 'music' ? onAudioChange(0) : openMusic()}><Icon type="music"/><span>Jukebox.exe</span></button>}
       <time className="system-tray" dateTime={now.toISOString()}>

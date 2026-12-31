@@ -34,3 +34,11 @@
 .member-admin :is(th, td) { padding: 8px 12px; border-top: 1px solid #ccc; }
 .member-admin thead { background: #f4f4f4; }
 .member-admin td :is(button, time) { white-space: nowrap; }
+
+.cloud-admin-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; padding: 12px; font-size: 13px; }
+.cloud-admin-actions input[type="search"] { padding: 6px; font: inherit; width: min(100%, 240px); }
+.cloud-admin-actions label { display: flex; align-items: center; gap: 4px; }
+.cloud-admin-actions button { margin-left: auto; }
+.cloud-admin-state { white-space: nowrap; }
+.member-admin-list p[role="alert"] { color: maroon; }
+.member-admin-list p[role="status"] { color: navy; }

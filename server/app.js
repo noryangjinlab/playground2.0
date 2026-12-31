@@ -52,6 +52,7 @@ app.use(session({
 
 app.use(express.static(clientBuildPath));
 app.use('/api/auth', authRouter);
+app.use('/api/cloud', require('./route/cloud')());
 app.use('/api/lab', labRouter);
 app.use('/api/host', hostRouter);
 app.use('/api/jukebox', require('./route/jukebox')());
@@ -65,7 +66,7 @@ app.use((req, res, next) => {
   
   if (req.method !== 'GET' && req.method !== 'HEAD') return next();
   if (req.path.startsWith('/api')) return next();
-  if (/^\/(?:admin\/bugcity(?:\/members)?|hyuntaeloid)\/?$/.test(req.path)) res.set('X-Robots-Tag', 'noindex');
+  if (/^\/(?:admin\/bugcity(?:\/(?:members|cloud))?|hyuntaeloid)\/?$/.test(req.path)) res.set('X-Robots-Tag', 'noindex');
 
   res.sendFile(path.join(clientBuildPath, 'index.html'));
 });

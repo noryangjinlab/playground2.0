@@ -48,3 +48,11 @@
 .drift-form textarea { resize: vertical; }
 .drift-note-field, .drift-actions { grid-column: 1 / -1; }
 .drift-error { color: #8b2f23; }
+.drift-stars { display:inline-flex; position:relative; width:min(100%, 240px); font:22px/1.6 Arial,sans-serif; }
+.drift-stars span { flex:1; text-align:center; background:linear-gradient(90deg,#b65812 var(--fill),#d8d2c6 var(--fill)); background-clip:text; color:transparent; }
+.drift-stars input[type=range] { position:absolute; inset:0; height:100%; margin:0; opacity:0; cursor:pointer; }
+.drift-stars:focus-within { outline:2px solid #233e36; }
+.drift-score { display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13px; color:#233e36; }
+.drift-score .drift-stars { width:min(100%,180px); font-size:18px; }
+.drift-photo { display:block; max-width:100%; max-height:320px; margin:10px auto; object-fit:contain; }
+.drift-note-field, .drift-form label, .drift-review, .drift-form input { min-width:0; }

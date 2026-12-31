@@ -1,6 +1,6 @@
 import { explorerSharePages } from './sharePages.js';
 
-const appIds = ['explorer', 'documents', 'jukebox', 'welcome', 'auth'];
+const appIds = ['cloud', 'explorer', 'documents', 'jukebox', 'welcome', 'auth'];
 
 export function readDesktopLink(search, pathname = '/') {
   const normalizedPath = `${pathname.replace(/\/$/, '')}/`;

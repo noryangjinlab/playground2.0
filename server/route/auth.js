@@ -79,6 +79,7 @@ router.post('/login', async (req, res) => {
     if (!match) return res.status(401).json({ message: '비밀번호가 틀립니다' });
 
     req.session.username = rows[0].username;
+    req.session.cloudKey = require('./cloud').accountKey(rows[0]);
     req.session.name = rows[0].name;
     req.session.nickname = rows[0].nickname;
     res.status(200).json({ message: '로그인 성공', nickname: req.session.nickname });

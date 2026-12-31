@@ -64,7 +64,7 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
   const [exporting, setExporting] = useState(false);
   const exportInProgress = useRef(false);
   const [expanded, setExpanded] = useState(new Set(['root']));
-  const [selection, setSelection] = useState({ id: 'root', folder: true, title: '파일탐색기' });
+  const [selection, setSelection] = useState({ id: 'root', folder: true, title: '메모장' });
   const [user, setUser] = useState(null);
   const [loadingTree, setLoadingTree] = useState(true);
   const [treeError, setTreeError] = useState('');
@@ -403,7 +403,7 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
   useLayoutEffect(() => { openPage.current = open; });
   useEffect(() => {
     if (!editor || loadingTree || openingLink.current || openedLink.current === pageId) return;
-    const item = notes.find(note => note.id === pageId) || { id: pageId, title: pageId === 'root' ? '파일탐색기' : '문서', folder: pageId === 'root' };
+    const item = notes.find(note => note.id === pageId) || { id: pageId, title: pageId === 'root' ? '메모장' : '문서', folder: pageId === 'root' };
     const ancestors = new Set(['root']);
     let parent = item.parentId;
     while (parent && !ancestors.has(parent)) {
@@ -436,7 +436,7 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
       setNotes(previous => previous.filter(note => !removed.has(note.id)));
       setExpanded(previous => new Set([...previous].filter(id => !removed.has(id))));
       const parent = notes.find(note => note.id === parentId && !removed.has(note.id));
-      await open(parent || { id: 'root', title: '파일탐색기', folder: true }, false, true);
+      await open(parent || { id: 'root', title: '메모장', folder: true }, false, true);
       setMessage(`${removed.size}개 페이지를 삭제했습니다.`);
     } catch (error) { setMessage(`페이지 삭제 실패: ${error.message}`); }
     finally { deletingPage.current = false; setDeleting(false); }
@@ -463,7 +463,7 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
   while (ancestor && !visited.has(ancestor.id)) {
     visited.add(ancestor.id); path.unshift(ancestor.title); ancestor = notes.find(note => note.id === ancestor.parentId);
   }
-  const address = `파일탐색기${path.length ? ` \\ ${path.join(' \\ ')}` : ''}`;
+  const address = `메모장${path.length ? ` \\ ${path.join(' \\ ')}` : ''}`;
   function row(item, depth, expandable = false) {
     const active = selection.id === item.id;
     return <div className="explorer-tree-row" style={{ paddingLeft: depth * 16 + 4 }}>
@@ -499,7 +499,7 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
     } catch (error) { setMessage(`내보내기 실패: ${error.message}`); }
     finally { exportInProgress.current = false; setExporting(false); }
   }
-  return <AppWindow {...windowProps} title="파일탐색기" icon={folderIcon} className="document-window" width={860} height={570}
+  return <AppWindow {...windowProps} title="메모장" icon="/images/icon/file_lines.png" className="document-window" width={860} height={570}
     maximized={maximized} onMaximizedChange={setMaximized} onClose={closeWindow}
     footer={<div className="explorer-status" role="status"><span>{message}</span><span>{notes.length}개 문서</span><span>{canEdit ? '편집 가능' : '읽기 전용'}</span></div>}>
     <DocumentMenuBar onHelp={onHelp} canExport={loaded && !loading && selection.id !== 'root'} exporting={exporting} onExport={exportPage}
@@ -515,7 +515,7 @@ export default function DocumentWindow({ onClose, onHelp, pageId = 'root', onPag
       <aside id="explorer-folder-tree" className="explorer-tree" aria-label="폴더 및 파일 탐색" hidden={!treeVisible}>
         <div className="explorer-pane-heading">폴더</div>
         <div className="explorer-tree-scroll">
-        {row({ id: 'root', title: '파일탐색기', folder: true }, 0, true)}
+        {row({ id: 'root', title: '메모장', folder: true }, 0, true)}
         {expanded.has('root') && <>
           {loadingTree ? <p className="explorer-tree-message">불러오는 중…</p> : treeError ? <div className="explorer-tree-message" role="alert">{treeError}<button onClick={loadTree}>다시 시도</button></div> : roots.map(note => branch(note))}
           {!loadingTree && !treeError && !notes.length && <p className="explorer-tree-message">저장된 문서가 없습니다.</p>}
