@@ -11,20 +11,22 @@ function Popup({ items, point, close, back }) {
     const x = point.x + width > window.innerWidth && point.flip !== undefined ? point.flip - width : point.x;
     menu.style.left = Math.max(0, Math.min(x, window.innerWidth - width - 4)) + 'px';
     menu.style.top = Math.max(0, Math.min(point.y, window.innerHeight - height - 4)) + 'px';
-    if (point.focus) menu.querySelector('button')?.focus({ preventScroll: true });
+    if (point.focus) menu.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
   }, [point]);
 
   function show(item, button, focus = false) {
-    if (!item.items) return setOpen(null);
+    if (item.disabled || !item.items) return setOpen(null);
     const rect = button.getBoundingClientRect();
     setOpen({ label: item.label, button, point: { x: rect.right, flip: rect.left, y: rect.top - 3, focus } });
   }
 
   function navigate(event) {
     event.stopPropagation();
-    const buttons = Array.from(element.current.querySelectorAll(':scope > div > button'));
+    const all = Array.from(element.current.querySelectorAll(':scope > div > button'));
+    const buttons = all.filter(button => !button.disabled);
     const index = buttons.indexOf(event.target);
-    if (event.key === 'ArrowRight' && items[index]?.items) show(items[index], event.target, true);
+    const current = items[all.indexOf(event.target)];
+    if (event.key === 'ArrowRight' && current?.items) show(current, event.target, true);
     else if (event.key === 'ArrowLeft' && back) back();
     else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       const direction = event.key === 'ArrowDown' ? 1 : -1;
@@ -38,7 +40,7 @@ function Popup({ items, point, close, back }) {
   return <div className="explorer-menu-popup cloud-popup" role="menu" ref={element} onKeyDown={navigate}>
     {items.map(item => <div key={item.label}>
       {item.separator && <div className="explorer-menu-separator"/>}
-      <button type="button" role={item.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={item.checked}
+      <button type="button" disabled={item.disabled} role={item.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={item.checked}
         aria-haspopup={item.items ? 'menu' : undefined} aria-expanded={item.items ? open?.label === item.label : undefined}
         onMouseEnter={event => show(item, event.currentTarget)}
         onClick={event => {

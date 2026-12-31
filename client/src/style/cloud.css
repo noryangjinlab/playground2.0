@@ -114,3 +114,4 @@
   .cloud-window .explorer-menu-trigger { min-height: 38px; padding: 5px 8px; font-size: 12px; }
   .cloud-window .cloud-item { min-height: 38px; touch-action: manipulation; }
 }
+.cloud-popup button:disabled { color: #808080; text-shadow: 1px 1px #fff; }

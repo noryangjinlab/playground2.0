@@ -42,3 +42,12 @@
 .cloud-admin-state { white-space: nowrap; }
 .member-admin-list p[role="alert"] { color: maroon; }
 .member-admin-list p[role="status"] { color: navy; }
+.cloud-admin-table tr[aria-busy="true"] { background: #eef2ff; }
+.cloud-admin-table thead th { white-space: nowrap; }
+.cloud-admin-state span { display: block; margin-bottom: 6px; }
+.cloud-admin-quota { display: grid; gap: 5px; justify-items: start; min-width: 158px; }
+.cloud-admin-quota progress { width: 100%; height: 10px; accent-color: navy; }
+.cloud-admin-quota form { display: flex; flex-wrap: wrap; gap: 4px; }
+.cloud-admin-quota input { width: 72px; }
+.cloud-admin-quota strong, .cloud-admin-delete { color: maroon; }
+.cloud-admin-quota strong { font-size: 12px; line-height: 1.5; }

@@ -137,6 +137,9 @@ export default function CloudWindow({ onLogin, ...props }) {
   for (let item = folder; item; item = folders.get(item.parentId)) { path.unshift(item.name); ancestors.push(item.id); }
   const address = path.join(' \\ ');
   const disabled = !data || !!busy;
+  const uploadReason = !data ? '' : !data.uploadAllowed ? '업로드 권한이 없습니다.' :
+    data.used >= data.limit ? '저장 공간이 부족합니다.' : '';
+  const uploadDisabled = disabled || !!uploadReason;
 
   function openFolder(id) {
     setCopyNotice(null);
@@ -162,7 +165,7 @@ export default function CloudWindow({ onLogin, ...props }) {
   }
 
   function startNew(isFolder, tree = false, parent = folder) {
-    if (disabled) return;
+    if (uploadDisabled) return;
     const siblings = parent.id === folder.id ? entries : children.get(parent.id) || [];
     const item = { id: 'draft', kind: isFolder ? 'folder' : 'file', parentId: parent.id, name: defaultName(siblings, isFolder) };
     setError('');
@@ -197,7 +200,7 @@ export default function CloudWindow({ onLogin, ...props }) {
   }
 
   function upload(items, destination) {
-    if (!items.length || disabled) return;
+    if (!items.length || uploadDisabled) return;
     refresh(signal => {
       setBusy('업로드 준비 중…');
       return uploadEntries(items, destination,
@@ -261,7 +264,7 @@ export default function CloudWindow({ onLogin, ...props }) {
         event.preventDefault();
         event.stopPropagation();
         const inside = dragging.current;
-        let allowed = !disabled && id && (inside || event.dataTransfer.types.includes('Files'));
+        let allowed = !disabled && id && (inside || (!uploadDisabled && event.dataTransfer.types.includes('Files')));
         if (inside && (inside.parentId || root.id) === id) allowed = false;
         if (inside?.kind === 'folder') {
           for (let target = folders.get(id); target; target = folders.get(target.parentId))
@@ -361,11 +364,11 @@ export default function CloudWindow({ onLogin, ...props }) {
       { label: '내림차순', checked: sort.descending, action: () => setSort({ ...sort, descending: true }) },
     ] },
     { label: '새로 고침', icon: '↻', action: reload },
-    { label: '새로 만들기', separator: true, items: [
+    { label: '새로 만들기', disabled: uploadDisabled, separator: true, items: [
       { label: '폴더', icon: '+', action: newFolder },
       { label: '텍스트 문서', icon: '▤', action: newText },
     ] },
-    { label: '파일 업로드…', icon: '↑', action: chooseFiles },
+    { label: '파일 업로드…', icon: '↑', disabled: uploadDisabled, action: chooseFiles },
   ];
   const selection = !disabled && !editor && entries.find(entry => entry.id === highlight);
   const actions = [
@@ -373,7 +376,7 @@ export default function CloudWindow({ onLogin, ...props }) {
     { label: '주소 복사', disabled: !selection || selection.kind === 'folder', action: () => copyAddress(selection) },
   ];
   const menuItems = menu?.tree ? [
-    { label: '새 폴더 만들기', icon: '+', action: () => startNew(true, true, menu.item) },
+    { label: '새 폴더 만들기', icon: '+', disabled: uploadDisabled, action: () => startNew(true, true, menu.item) },
     ...(menu.item === root ? [] : [
       { label: '이름 변경', action: () => rename(menu.item, true) },
       { label: '폴더 삭제', separator: true, icon: '×', action: () => remove(menu.item) },
@@ -392,8 +395,8 @@ export default function CloudWindow({ onLogin, ...props }) {
     footer={<CloudStatus data={data} busy={busy} progress={progress} folders={subfolders.length} files={files.length}/>}>
     {menu && !props.minimized && <CloudMenu point={menu} items={menuItems} onClose={() => setMenu(null)}/>}
     <DocumentMenuBar actions={actions} viewItems={viewItems} fileItems={[
-      { label: '새 폴더…', icon: '+', disabled, action: newFolder },
-      { label: '파일 업로드…', icon: '↑', disabled, action: chooseFiles },
+      { label: '새 폴더…', icon: '+', disabled: uploadDisabled, action: newFolder },
+      { label: '파일 업로드…', icon: '↑', disabled: uploadDisabled, action: chooseFiles },
       { label: '현재 폴더 삭제', icon: '×', disabled: disabled || folder === root, action: () => remove(folder) },
       { label: '새로 고침', icon: '↻', separator: true, disabled: !!busy, action: reload },
     ]} maximized={maximized} onMaximize={() => setMaximized(true)} onRestore={() => setMaximized(false)}
@@ -404,8 +407,8 @@ export default function CloudWindow({ onLogin, ...props }) {
       <button aria-pressed={treeVisible} aria-controls="cloud-tree" aria-expanded={treeVisible} onClick={() => setTreeVisible(value => !value)}>폴더</button>
       <button {...dropZone(folder.parentId)} title="상위 폴더" aria-label="상위 폴더" disabled={disabled || folder === root} onClick={() => openFolder(folder.parentId)}>↑</button>
       <button title="새로 고침" aria-label="새로 고침" disabled={!!busy} onClick={reload}>↻</button>
-      <button disabled={disabled} onClick={newFolder}>새 폴더</button>
-      <button disabled={disabled} onClick={chooseFiles}>파일 업로드</button>
+      <button disabled={uploadDisabled} onClick={newFolder}>새 폴더</button>
+      <button disabled={uploadDisabled} onClick={chooseFiles}>파일 업로드</button>
     </div>
     <div className={'explorer-panes' + (treeVisible ? '' : ' tree-hidden')}>
       <aside id="cloud-tree" className="explorer-tree" aria-label="폴더 탐색" hidden={!treeVisible}>
@@ -416,6 +419,7 @@ export default function CloudWindow({ onLogin, ...props }) {
         <div className="explorer-pane-heading cloud-heading" aria-live="polite">
           {copyNotice?.copied ? '파일 주소를 복사했습니다.' : folder.name}
         </div>
+        {uploadReason && !error && <div className="explorer-readonly" role="status">{uploadReason}</div>}
         {copyNotice?.url && <div className="cloud-copy">
           <label>주소를 직접 복사하세요
             <input autoFocus readOnly value={copyNotice.url} onFocus={event => event.target.select()}/>

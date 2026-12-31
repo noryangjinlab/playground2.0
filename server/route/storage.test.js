@@ -14,15 +14,16 @@ test('admin provisioning, member storage and review uploads', async t => {
     { username: 'one', id: 1, name: 'One', nickname: 'First', password: 'hidden' },
     { username: 'two', name: 'Two', nickname: 'Second', password: 'hidden' },
   ];
+  const administrator = { username: process.env.ADMIN_ID || 'admin0106', id: 7 };
   const db = {
     async execute(sql, params) {
       assert.match(sql, /FROM users/);
-      return [params ? users.filter(user => user.username === params[0]) : users];
+      return [params ? [...users, administrator].filter(user => user.username === params[0]) : users];
     },
   };
   app.use((req, res, next) => {
     const member = users.find(user => user.username === req.get('member'));
-    if (req.get('admin')) req.session = { username: process.env.ADMIN_ID || 'admin0106' };
+    if (req.get('admin')) req.session = { username: administrator.username, cloudKey: req.get('admin') === 'yes' ? cloud.accountKey(administrator) : 'stale' };
     else if (member) req.session = { username: member.username, cloudKey: cloud.accountKey(member) };
     next();
   });
@@ -142,6 +143,51 @@ test('admin provisioning, member storage and review uploads', async t => {
   assert.deepEqual(otherFiles.folders, [other]);
   assert.equal((await nestedUpload()).status, 404);
   assert.equal((await remove(sibling.id)).status, 204);
+
+  const manage = (method, fields, actor = admin) => request(folders, {
+    method, headers: actor, body: JSON.stringify({ username: 'one', ...fields }),
+  });
+  const memberHeaders = { member: 'one', 'Content-Type': 'application/json' };
+  const current = async () => (await request('/files', { headers })).json();
+  assert.equal((await manage('PATCH', { limit: 100 }, memberHeaders)).status, 403);
+  assert.equal((await manage('DELETE', {}, memberHeaders)).status, 403);
+  assert.equal((await manage('PATCH', { limit: 100 }, { ...admin, admin: 'stale' })).status, 401);
+  for (const fields of [{ limit: 0 }, { limit: -4 }, { limit: 1.5 }, { uploadAllowed: 'true' }, {}])
+    assert.equal((await manage('PATCH', fields)).status, 400);
+
+  assert.equal((await manage('PATCH', { limit: 8 })).status, 200);
+  assert.equal((await put()).status, 201);
+  const saved = await (await put()).json();
+  assert.equal((await current()).used, 8);
+  assert.equal((await manage('PATCH', { limit: 2 })).status, 200);
+  assert.equal((await current()).limit, 2);
+  assert.equal((await put()).status, 413);
+  assert.equal((await current()).used, 8);
+  assert.equal((await manage('PATCH', { uploadAllowed: false })).status, 200);
+  assert.equal((await manage('PATCH', { limit: 20 })).status, 200);
+  assert.equal((await current()).uploadAllowed, false);
+  assert.equal((await put()).status, 403);
+  assert.equal((await mkdir('권한 없음')).status, 403);
+  assert.equal(await (await request('/files/' + saved.id, { headers })).text(), 'abcd');
+  assert.equal((await manage('PATCH', { uploadAllowed: true })).status, 200);
+  assert.equal((await put()).status, 201);
+  const old = (await list()).members[0];
+  assert.equal(old.used, 12);
+  assert.equal(old.fileCount, 3);
+  assert.equal(old.limit, 20);
+  assert.equal((await update(saved.id, { name: '변경' })).status, 200);
+  assert.equal((await manage('DELETE', { expected: old })).status, 409);
+  const target = (await list()).members[0];
+  assert.equal((await manage('DELETE', { expected: target })).status, 200);
+  assert.equal((await request('/files', { headers })).status, 403);
+  assert.equal((await put()).status, 403);
+  assert.equal((await manage('PATCH', { limit: 5 })).status, 404);
+  assert.equal(await fs.pathExists(path.join(storage, cloud.accountKey(users[0]))), false);
+  assert.equal((await list()).members[1].limit, 4);
+  assert.equal((await list()).members[1].folderCount, 1);
+  assert.equal((await create('one')).status, 201);
+  assert.equal((await current()).used, 0);
+  assert.equal((await current()).limit, 4);
 
   const body = new FormData();
   body.set('title', 'album');

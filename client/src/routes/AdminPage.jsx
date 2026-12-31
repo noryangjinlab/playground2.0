@@ -83,10 +83,52 @@ function MemberLists({ onSessionExpired }) {
   </>;
 }
 
+const GB = 1024 ** 3;
+const MB = 1024 ** 2;
+
+function storageSize(bytes) {
+  if (bytes === 0) return '0 MB';
+  if (bytes < MB / 100) return '<0.01 MB';
+  const unit = bytes >= GB ? GB : MB;
+  return (bytes / unit).toLocaleString('ko-KR', { maximumFractionDigits: 3 }) + (unit === GB ? ' GB' : ' MB');
+}
+
+function StorageLimit({ member, disabled, onChange }) {
+  const [editing, setEditing] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [unit, setUnit] = useState(GB);
+  const bytes = Math.round(Number(amount) * unit);
+  const valid = Number.isSafeInteger(bytes) && bytes > 0;
+  const over = member.used > member.limit;
+  return <div className="cloud-admin-quota">
+    <span>{storageSize(member.used)} / {storageSize(member.limit)}</span>
+    <progress aria-label={member.username + ' 저장 공간 사용량'} value={member.used} max={member.limit}/>
+    {over && <strong>용량 초과</strong>}
+    {editing ? <form onSubmit={async event => {
+      event.preventDefault();
+      if (valid && await onChange(member, 'PATCH', { limit: bytes })) setEditing(false);
+    }}>
+      <input type="number" step="any" required autoFocus aria-label={member.username + ' 새 용량'} value={amount}
+        disabled={disabled} onChange={event => setAmount(event.target.value)}/>
+      <select aria-label="용량 단위" value={unit} disabled={disabled} onChange={event => setUnit(Number(event.target.value))}>
+        <option value={GB}>GB</option><option value={MB}>MB</option>
+      </select>
+      <button disabled={disabled || !valid || bytes === member.limit}>저장</button>
+      <button type="button" disabled={disabled} onClick={() => setEditing(false)}>취소</button>
+      {valid && bytes < member.used && <strong>기존 파일은 유지되며 추가 업로드가 제한됩니다.</strong>}
+    </form> : <button type="button" disabled={disabled} onClick={() => {
+      const initialUnit = member.limit >= GB ? GB : MB;
+      setAmount(String(member.limit / initialUnit));
+      setUnit(initialUnit);
+      setEditing(true);
+    }}>용량 변경</button>}
+  </div>;
+}
+
 function CloudFolders({ onSessionExpired }) {
   const [data, setData] = useState(null);
   const [refresh, setRefresh] = useState(0);
-  const [creating, setCreating] = useState('');
+  const [saving, setSaving] = useState('');
   const [notice, setNotice] = useState(null);
   const [query, setQuery] = useState('');
   const [pendingOnly, setPendingOnly] = useState(false);
@@ -109,22 +151,33 @@ function CloudFolders({ onSessionExpired }) {
     setRefresh(value => value + 1);
   }
 
-  async function createFolder(username) {
-    if (creating || !window.confirm('“' + username + '” 회원의 개인 폴더를 생성할까요?')) return;
-    setCreating(username);
+  async function changeFolder(member, method, fields = {}) {
+    if (saving) return false;
+    const { username, used, fileCount, folderCount } = member;
+    const target = '“' + username + '” 회원의 ';
+    if (method === 'POST' && !window.confirm(target + '개인 폴더를 생성할까요?')) return false;
+    if (method === 'DELETE') {
+      if (!window.confirm(target + '개인 폴더를 영구 삭제할까요?\n하위 폴더 ' + folderCount + '개와 파일 ' +
+        fileCount + '개(' + storageSize(used) + ')가 삭제되며 복구할 수 없습니다. 회원 계정은 유지됩니다.')) return false;
+      fields = { expected: { used, fileCount, folderCount, revision: member.revision } };
+    }
+    if (fields.uploadAllowed === false && !window.confirm(target + '업로드 권한을 회수할까요? 기존 파일은 유지됩니다.')) return false;
+    setSaving(username);
     setNotice(null);
     try {
-      const result = await fetchApi('/cloud/admin/folders', { method: 'POST', body: JSON.stringify({ username }) });
+      const result = await fetchApi('/cloud/admin/folders', { method, body: JSON.stringify({ username, ...fields }) });
       setData(previous => ({
-        ...previous,
-        members: previous.members.map(member => member.username === username ? { ...member, ready: true } : member),
+        members: previous.members.map(item => item.username === username
+          ? { username, name: item.name, nickname: item.nickname, ...result.state } : item),
       }));
-      setNotice({ text: result.message });
+      setNotice({ text: username + ' · ' + result.message });
+      return true;
     } catch (error) {
       if (error.status === 401 || error.status === 403) onSessionExpired();
       else setNotice({ error: true, text: error.message });
+      return false;
     } finally {
-      setCreating('');
+      setSaving('');
     }
   }
 
@@ -138,20 +191,33 @@ function CloudFolders({ onSessionExpired }) {
     <div className="cloud-admin-actions">
       <input type="search" aria-label="회원 검색" placeholder="아이디, 이름, 닉네임 검색" value={query} onChange={event => setQuery(event.target.value)}/>
       <label><input type="checkbox" checked={pendingOnly} onChange={event => setPendingOnly(event.target.checked)}/> 미생성 회원만 보기</label>
-      <button type="button" disabled={Boolean(creating) || (!data && !notice)} onClick={reload}>새로고침</button>
+      <button type="button" disabled={Boolean(saving) || (!data && !notice)} onClick={reload}>새로고침</button>
     </div>
     {notice && <p role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
     {!data && !notice && <p role="status">회원과 폴더 정보를 불러오는 중…</p>}
     {data && (members.length ? <div className="member-admin-scroll" tabIndex={0} aria-label="회원별 개인 폴더">
-      <table aria-label="회원별 개인 폴더">
-        <thead><tr><th scope="col">아이디</th><th scope="col">이름</th><th scope="col">닉네임</th><th scope="col">폴더 상태</th><th scope="col">관리</th></tr></thead>
-        <tbody>{members.map(member => <tr key={member.username}>
+      <table aria-label="회원별 개인 폴더" className="cloud-admin-table">
+        <thead><tr><th scope="col">아이디</th><th scope="col">이름</th><th scope="col">닉네임</th>
+          <th scope="col">사용량 / 한도</th><th scope="col">업로드 권한</th><th scope="col">개인 폴더</th></tr></thead>
+        <tbody>{members.map(member => <tr key={member.username} aria-busy={saving === member.username}>
           <th scope="row">{member.username}</th><td>{member.name}</td><td>{member.nickname}</td>
-          <td className="cloud-admin-state">{member.ready ? '사용 가능' : '미생성'}</td>
-          <td>{member.ready ? '—' : <button type="button" aria-label={member.username + ' 폴더 생성'}
-            disabled={Boolean(creating)} onClick={() => createFolder(member.username)}>
-            {creating === member.username ? '생성 중…' : '폴더 생성'}
-          </button>}</td>
+          {member.ready ? <>
+            <td><StorageLimit member={member} disabled={!!saving} onChange={changeFolder}/></td>
+            <td className="cloud-admin-state">
+              <span>{member.uploadAllowed ? '허용' : '회수됨'}</span>
+              <button type="button" disabled={!!saving} onClick={() => changeFolder(member, 'PATCH', { uploadAllowed: !member.uploadAllowed })}>
+                {member.uploadAllowed ? '권한 회수' : '권한 복구'}
+              </button>
+            </td>
+            <td className="cloud-admin-state">
+              <span>파일 {member.fileCount}개</span>
+              <button type="button" className="cloud-admin-delete" disabled={!!saving} onClick={() => changeFolder(member, 'DELETE')}>폴더 삭제</button>
+            </td>
+          </> : <>
+            <td colSpan={2}>미생성</td>
+            <td><button type="button" aria-label={member.username + ' 폴더 생성'} disabled={!!saving}
+              onClick={() => changeFolder(member, 'POST')}>폴더 생성</button></td>
+          </>}
         </tr>)}</tbody>
       </table>
     </div> : <p>{!data.members.length ? '등록된 회원이 없습니다.' : pendingOnly && !pending ? '모든 회원의 폴더가 생성되었습니다.' : '검색 조건에 맞는 회원이 없습니다.'}</p>)}
