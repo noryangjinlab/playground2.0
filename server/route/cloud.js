@@ -172,6 +172,30 @@ module.exports = function cloud(root = path.join(__dirname, '../data/cloud'), db
     if (kind === 'folder') return res.sendStatus(404);
     res.attachment(name).type('application/octet-stream').sendFile(path.join(req.entry, 'content'));
   });
+  router.patch('/:id', mutate(async (req, { files, folders }, temp) => {
+    const item = [...folders, ...files].find(entry => entry.id === req.params.id);
+    if (!item) return [404, '항목을 찾을 수 없습니다.'];
+    const { parentId = item.parentId || 'root', name = item.name } = req.body || {};
+    if (!validName(name) || ['.', '..'].includes(name.trim())) return [400, '이름을 확인해 주세요.'];
+    if (!hasParent(folders, parentId)) return [404, '대상 폴더를 찾을 수 없습니다.'];
+
+    if (item.kind === 'folder') {
+      const parents = new Map(folders.map(folder => [folder.id, folder.parentId]));
+      for (let id = parentId; id && id !== 'root'; id = parents.get(id)) {
+        if (id === item.id) return [409, '자기 자신이나 하위 폴더로 이동할 수 없습니다.'];
+      }
+      if (folders.some(folder => folder.id !== item.id && folder.parentId === parentId && folder.name === name.trim()))
+        return [409, '같은 이름의 폴더가 있습니다.'];
+    }
+
+    // The UUID and contents stay in place. Publish the new metadata atomically.
+    const updated = { ...item, parentId, name: name === item.name ? name : name.trim() };
+    const staged = path.join(temp, 'info.json');
+    await fs.writeJson(staged, updated);
+    await fs.rename(staged, path.join(req.entry, 'info.json'));
+    return [200, updated];
+  }));
+
   router.delete('/:id', mutate(async (req, { files, folders }) => {
     if (folders.some(item => item.parentId === req.params.id) || files.some(item => item.parentId === req.params.id))
       return [409, '비어 있는 폴더만 삭제할 수 있습니다.'];

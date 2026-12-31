@@ -1,4 +1,4 @@
-import{r,f as R,j as e,a as T}from"./index-DJZyrHXF.js";const Q=`
+import{r,f as R,j as e,a as T}from"./index-DiEy34sN.js";const Q=`
 registerProcessor('voicelab-capture', class extends AudioWorkletProcessor {
   process(inputs) {
     const channels = inputs[0];

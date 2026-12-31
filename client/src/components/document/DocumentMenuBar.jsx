@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import documentIcons from 'virtual:document-icons';
 
-export default function DocumentMenuBar({ fileItems, canExport, exporting, onExport, maximized, onMaximize, onRestore, onMinimize, onClose, showIcons, canChooseIcon, selectedIcon, onChooseIcon, onHelp }) {
+export default function DocumentMenuBar({ fileItems, viewItems = [], canExport, exporting, onExport, maximized, onMaximize, onRestore, onMinimize, onClose, showIcons, canChooseIcon, selectedIcon, onChooseIcon, onHelp }) {
   const [open, setOpen] = useState(null);
   const root = useRef(null);
   const id = useId();
@@ -11,7 +11,8 @@ export default function DocumentMenuBar({ fileItems, canExport, exporting, onExp
       { label: 'PDF로 내보내기…', icon: '▤', disabled: !canExport || exporting, action: () => onExport('pdf') },
     ] },
     { label: '보기(V)', items: [
-      { label: '최소화(N)', icon: '▁', disabled: !onMinimize, action: onMinimize },
+      ...viewItems,
+      { label: '최소화(N)', separator: viewItems.length > 0, icon: '▁', disabled: !onMinimize, action: onMinimize },
       { label: '최대화(X)', icon: '□', disabled: maximized, action: onMaximize },
       { label: '이전 크기로(R)', icon: '▣', disabled: !maximized, action: onRestore },
       { label: '닫기(C)', icon: '×', separator: true, disabled: !onClose, action: onClose },

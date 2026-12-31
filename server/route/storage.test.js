@@ -90,6 +90,26 @@ test('admin provisioning, member storage and review uploads', async t => {
   assert.equal(inventory.folders.length, 2);
   assert.equal(inventory.files[0].parentId, child.id);
   assert.equal(inventory.used, 3);
+  const update = (id, fields, member = 'one') => request('/files/' + id, {
+    method: 'PATCH', headers: { member, 'Content-Type': 'application/json' }, body: JSON.stringify(fields),
+  });
+  assert.equal((await update(parent.id, { parentId: child.id })).status, 409);
+  assert.equal((await update(parent.id, { parentId: parent.id })).status, 409);
+  assert.equal((await update(nested.id, { parentId: 'root' }, 'two')).status, 404);
+  const other = await (await mkdir('비공개', 'root', 'two')).json();
+  assert.equal((await update(nested.id, { parentId: other.id })).status, 404);
+  assert.equal((await update(nested.id, { name: '../bad' })).status, 400);
+  assert.equal((await update(child.id, { parentId: 'root', name: '자료' })).status, 409);
+  assert.equal((await update(child.id, { parentId: 'root' })).status, 200);
+  const moved = await (await update(nested.id, { parentId: parent.id, name: '이동.txt', size: 0 })).json();
+  assert.equal(moved.name, '이동.txt');
+  assert.equal(moved.size, 3);
+  assert.equal(await (await request('/files/' + nested.id, { headers })).text(), 'xyz');
+  const afterMove = await (await request('/files', { headers })).json();
+  assert.equal(afterMove.files[0].parentId, parent.id);
+  assert.equal(afterMove.used, 3);
+  assert.equal((await remove(parent.id)).status, 409);
+  assert.equal((await update(nested.id, { parentId: 'root' })).status, 200);
   assert.equal((await remove(nested.id)).status, 204);
   assert.equal((await remove(child.id)).status, 204);
   assert.equal((await nestedUpload()).status, 404);
