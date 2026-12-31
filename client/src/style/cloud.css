@@ -31,12 +31,12 @@
 }
 .cloud-list p { color: #555; line-height: 1.7; text-align: center; margin: 24px 6px; }
 .cloud-list [role="alert"] { color: maroon; }
-.cloud-columns, .cloud-view-details .cloud-item { display: grid; grid-template-columns: var(--columns); width: var(--table-width, 100%); min-width: var(--table-width, 483px); }
-.cloud-columns { position: sticky; top: -2px; z-index: 1; background: #c0c0c0; }
+.cloud-columns, .cloud-view-details .cloud-item { display: grid; grid-template-columns: var(--columns); width: 100%; min-width: var(--table-width, 483px); }
+.cloud-columns { position: sticky; top: -2px; z-index: 1; background: #c0c0c0; box-shadow: inset 1px 1px #fff, inset -1px -1px #808080; }
 .cloud-columns button { width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; padding: 4px 7px; border: 0; background: transparent; box-shadow: inset 1px 1px #fff, inset -1px -1px #808080; }
 .cloud-columns button:active { box-shadow: inset 1px 1px #808080; }
 .cloud-items { display: grid; align-content: start; padding-bottom: 30px; }
-.cloud-view-details { width: var(--table-width, 100%); min-width: var(--table-width, 483px); }
+.cloud-view-details { grid-template-columns: minmax(0, 1fr); width: 100%; min-width: var(--table-width, 483px); }
 .cloud-view-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); }
 .cloud-view-icons { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 5px; padding-top: 8px; }
 .cloud-item { display: flex; align-items: center; min-width: 0; padding: 0; border: none; background: transparent; text-align: left; cursor: default; }
@@ -102,3 +102,15 @@
 .cloud-edit-row .cloud-name { width: 100%; padding-block: 2px; }
 .cloud-edit-row:hover { background: transparent; }
 .cloud-view-icons .cloud-edit { text-align: center; }
+.cloud-copy, .cloud-copy label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cloud-copy { background: #ffffe1; padding: 5px; }
+.cloud-copy label, .cloud-copy input { flex: 1; min-width: 0; }
+.cloud-copy input { flex-basis: 140px; font: inherit; }
+
+.cloud-window .explorer-menubar { gap: 2px; flex-wrap: wrap; }
+.cloud-window .explorer-menu-trigger { white-space: nowrap; touch-action: manipulation; }
+.cloud-window .explorer-menu-trigger:hover:disabled { border-color: transparent; }
+@media (pointer: coarse) {
+  .cloud-window .explorer-menu-trigger { min-height: 38px; padding: 5px 8px; font-size: 12px; }
+  .cloud-window .cloud-item { min-height: 38px; touch-action: manipulation; }
+}

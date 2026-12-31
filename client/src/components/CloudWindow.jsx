@@ -13,6 +13,10 @@ const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'short', timeSt
 const dragType = 'application/x-cloud-entry';
 const root = { id: 'root', name: '파일탐색기' };
 
+function fileAddress(item) {
+  return new URL(apiUrl('/cloud/' + item.id), document.baseURI).href;
+}
+
 function bytes(value) {
   const unit = Math.min(3, Math.floor(Math.log(Math.max(1, value)) / Math.log(1024)));
   return Number((value / 1024 ** unit).toFixed(2)) + ' ' + ['B', 'KB', 'MB', 'GB'][unit];
@@ -30,12 +34,14 @@ export default function CloudWindow({ onLogin, ...props }) {
   const [view, setView] = useState('details');
   const [sort, setSort] = useState({ key: 'name', descending: false });
   const [menu, setMenu] = useState(null);
+  const [copyNotice, setCopyNotice] = useState(null);
   const [highlight, setHighlight] = useState(null);
   const [dropTarget, setDropTarget] = useState(null);
   const [editor, setEditor] = useState(null);
   const [widths, setWidths] = useState(null);
   const [progress, setProgress] = useState(null);
   const renameTimer = useRef(null);
+  const touch = useRef(false);
   const dragging = useRef(null);
   const picker = useRef(null);
   const current = useRef(null);
@@ -51,7 +57,14 @@ export default function CloudWindow({ onLogin, ...props }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!copyNotice?.copied) return;
+    const timer = setTimeout(() => setCopyNotice(null), 2200);
+    return () => clearTimeout(timer);
+  }, [copyNotice]);
+
   async function refresh(action) {
+    setCopyNotice(null);
     clearTimeout(renameTimer.current);
     setMenu(null);
     setProgress(null);
@@ -126,6 +139,7 @@ export default function CloudWindow({ onLogin, ...props }) {
   const disabled = !data || !!busy;
 
   function openFolder(id) {
+    setCopyNotice(null);
     setSelected(id);
     setHighlight(null);
     setExpanded(previous => new Set(previous).add(id));
@@ -203,10 +217,21 @@ export default function CloudWindow({ onLogin, ...props }) {
     });
   }
 
+  async function copyAddress(item) {
+    const url = fileAddress(item);
+    const { signal } = current.current;
+    try {
+      await navigator.clipboard.writeText(url);
+      if (!signal.aborted) setCopyNotice({ copied: true });
+    } catch {
+      if (!signal.aborted) setCopyNotice({ url });
+    }
+  }
+
   function activate(item) {
     if (item.kind === 'folder') return openFolder(item.id);
     const link = document.createElement('a');
-    link.href = apiUrl('/cloud/' + item.id);
+    link.href = fileAddress(item);
     link.download = item.name;
     link.click();
   }
@@ -342,6 +367,11 @@ export default function CloudWindow({ onLogin, ...props }) {
     ] },
     { label: '파일 업로드…', icon: '↑', action: chooseFiles },
   ];
+  const selection = !disabled && !editor && entries.find(entry => entry.id === highlight);
+  const actions = [
+    { label: '삭제', disabled: !selection, action: () => remove(selection) },
+    { label: '주소 복사', disabled: !selection || selection.kind === 'folder', action: () => copyAddress(selection) },
+  ];
   const menuItems = menu?.tree ? [
     { label: '새 폴더 만들기', icon: '+', action: () => startNew(true, true, menu.item) },
     ...(menu.item === root ? [] : [
@@ -350,6 +380,9 @@ export default function CloudWindow({ onLogin, ...props }) {
     ]),
   ] : menu?.item ? [
     { label: menu.item.kind === 'folder' ? '열기' : '다운로드', action: () => activate(menu.item) },
+    ...(menu.item.kind === 'folder' ? [] : [
+      { label: '파일 주소 복사', action: () => copyAddress(menu.item) },
+    ]),
     { label: '이름 바꾸기', action: () => rename(menu.item) },
     { label: '삭제', separator: true, icon: '×', action: () => remove(menu.item) },
   ] : backgroundMenu;
@@ -358,7 +391,7 @@ export default function CloudWindow({ onLogin, ...props }) {
     maximized={maximized} onMaximizedChange={setMaximized} closable={!busy}
     footer={<CloudStatus data={data} busy={busy} progress={progress} folders={subfolders.length} files={files.length}/>}>
     {menu && !props.minimized && <CloudMenu point={menu} items={menuItems} onClose={() => setMenu(null)}/>}
-    <DocumentMenuBar viewItems={viewItems} fileItems={[
+    <DocumentMenuBar actions={actions} viewItems={viewItems} fileItems={[
       { label: '새 폴더…', icon: '+', disabled, action: newFolder },
       { label: '파일 업로드…', icon: '↑', disabled, action: chooseFiles },
       { label: '현재 폴더 삭제', icon: '×', disabled: disabled || folder === root, action: () => remove(folder) },
@@ -380,7 +413,15 @@ export default function CloudWindow({ onLogin, ...props }) {
         <div className="explorer-tree-scroll">{branch(root)}</div>
       </aside>
       <section className="explorer-editor-pane" aria-label="파일 목록">
-        <div className="explorer-pane-heading cloud-heading">{folder.name}</div>
+        <div className="explorer-pane-heading cloud-heading" aria-live="polite">
+          {copyNotice?.copied ? '파일 주소를 복사했습니다.' : folder.name}
+        </div>
+        {copyNotice?.url && <div className="cloud-copy">
+          <label>주소를 직접 복사하세요
+            <input autoFocus readOnly value={copyNotice.url} onFocus={event => event.target.select()}/>
+          </label>
+          <button className="win98-button" onClick={() => setCopyNotice(null)}>닫기</button>
+        </div>}
         <div className="cloud-list" style={columnStyle} tabIndex={0} {...dropZone(folder.id)} onContextMenu={event => contextMenu(event)}
           onClick={() => setHighlight(null)}>
           {error && <p role="alert">{error}</p>}
@@ -397,15 +438,19 @@ export default function CloudWindow({ onLogin, ...props }) {
               </div>;
               return <button type="button" key={item.id} className="cloud-item" aria-pressed={highlight === item.id}
                 disabled={disabled} title={item.name} {...dragSource(item)} {...(isFolder ? dropZone(item.id) : {})}
+                onPointerDown={event => { touch.current = event.pointerType === 'touch'; }}
                 onClick={event => {
                   event.stopPropagation();
                   setHighlight(item.id);
-                  if (event.detail === 0 || event.nativeEvent.pointerType === 'touch') activate(item);
+                  if (event.detail === 0) activate(item);
+                  else if (touch.current || event.nativeEvent.pointerType === 'touch') {
+                    if (highlight === item.id) activate(item);
+                  }
                   else if (event.detail === 1 && highlight === item.id && event.target.closest('.cloud-name span')) {
                     renameTimer.current = setTimeout(() => rename(item), 450);
                   }
                 }}
-                onDoubleClick={() => activate(item)} onContextMenu={event => contextMenu(event, item)}
+                onDoubleClick={() => { if (!touch.current) activate(item); }} onContextMenu={event => contextMenu(event, item)}
                 onKeyDown={event => {
                   if (event.key === 'Delete') remove(item);
                   if (event.key === 'F2') { event.preventDefault(); rename(item); }

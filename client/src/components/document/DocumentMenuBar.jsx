@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import documentIcons from 'virtual:document-icons';
 
-export default function DocumentMenuBar({ fileItems, viewItems = [], canExport, exporting, onExport, maximized, onMaximize, onRestore, onMinimize, onClose, showIcons, canChooseIcon, selectedIcon, onChooseIcon, onHelp }) {
+export default function DocumentMenuBar({ actions = [], fileItems, viewItems = [], canExport, exporting, onExport, maximized, onMaximize, onRestore, onMinimize, onClose, showIcons, canChooseIcon, selectedIcon, onChooseIcon, onHelp }) {
   const [open, setOpen] = useState(null);
   const root = useRef(null);
   const id = useId();
@@ -63,6 +63,8 @@ export default function DocumentMenuBar({ fileItems, viewItems = [], canExport, 
         </div>)}
       </div>}
     </div>)}
+    {actions.map(item => <button key={item.label} type="button" className="explorer-menu-trigger"
+      disabled={item.disabled} onClick={() => { setOpen(null); item.action(); }}>{item.label}</button>)}
     {onHelp && <button type="button" className="explorer-menu-trigger" onClick={() => { setOpen(null); onHelp(); }}>도움말(H)</button>}
   </div>;
 }
