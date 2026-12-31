@@ -14,7 +14,7 @@ test('sorts files numerically and keeps folders first', () => {
   assert.deepEqual(names('size', true), ['자료', 'file10.jpg', 'file2.zip']);
   assert.deepEqual(names('time', true), ['자료', 'file2.zip', 'file10.jpg']);
   assert.equal(mb(1258291), '1.2');
-  assert.equal(mb(20 * 1024 ** 3), '20480');
+  assert.equal(mb(20 * 1024 ** 3), '20,480');
 });
 
 test('folder drops preserve nested paths, empty folders and multiple batches', async () => {

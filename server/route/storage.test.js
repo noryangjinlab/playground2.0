@@ -78,14 +78,18 @@ test('admin provisioning, member storage and review uploads', async t => {
   assert.equal((await mkdir('자료', parent.id, 'two')).status, 404);
   const child = await (await mkdir('사진', parent.id)).json();
   assert.equal(child.parentId, parent.id);
-  const remove = id => request('/files/' + id, { method: 'DELETE', headers });
-  assert.equal((await remove(parent.id)).status, 409);
+  const remove = (id, expected, member = 'one') => request('/files/' + id, {
+    method: 'DELETE', headers: { member, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expected }),
+  });
+  const empty = { folders: 0, files: 0 };
+  assert.equal((await remove(parent.id, empty)).status, 409);
   assert.equal((await request('/files/' + child.id, { headers })).status, 404);
   const nestedUpload = () => request('/files?name=nested&parentId=' + child.id, { method: 'PUT', headers, body: 'xyz' });
   const nested = await (await nestedUpload()).json();
   assert.equal(nested.parentId, child.id);
   assert.equal((await put()).status, 413);
-  assert.equal((await remove(child.id)).status, 409);
+  assert.equal((await remove(child.id, empty)).status, 409);
   const inventory = await (await request('/files', { headers })).json();
   assert.equal(inventory.folders.length, 2);
   assert.equal(inventory.files[0].parentId, child.id);
@@ -108,12 +112,36 @@ test('admin provisioning, member storage and review uploads', async t => {
   const afterMove = await (await request('/files', { headers })).json();
   assert.equal(afterMove.files[0].parentId, parent.id);
   assert.equal(afterMove.used, 3);
-  assert.equal((await remove(parent.id)).status, 409);
+  assert.equal((await remove(parent.id, empty)).status, 409);
   assert.equal((await update(nested.id, { parentId: 'root' })).status, 200);
+  // A selected subtree can include both direct files and deeply nested ones.
+  assert.equal((await update(child.id, { parentId: parent.id })).status, 200);
+  const leaf = await (await mkdir('하위 폴더', child.id)).json();
+  const sibling = await (await mkdir('사진')).json();
+  const uploadByte = async parentId => (await request('/files?name=a&parentId=' + parentId, {
+    method: 'PUT', headers, body: 'a',
+  })).json();
   assert.equal((await remove(nested.id)).status, 204);
-  assert.equal((await remove(child.id)).status, 204);
+  const directFile = await uploadByte(parent.id);
+  const deepFile = await uploadByte(leaf.id);
+  const keepFile = await uploadByte(sibling.id);
+  const expected = { folders: 2, files: 2 };
+  assert.equal((await remove('root')).status, 404);
+  assert.equal((await remove(parent.id, expected, 'two')).status, 404);
+  assert.equal((await remove(parent.id, { folders: 2, files: 1 })).status, 409);
+  assert.equal((await remove(parent.id, expected)).status, 204);
+  for (const entry of [parent, child, leaf, directFile, deepFile]) {
+    assert.equal(await fs.pathExists(path.join(storage, cloud.accountKey(users[0]), entry.id)), false);
+  }
+  const remaining = await (await request('/files', { headers })).json();
+  assert.deepEqual(remaining.folders, [sibling]);
+  assert.deepEqual(remaining.files, [keepFile]);
+  assert.equal(remaining.used, 1);
+  assert.equal(await (await request('/files/' + keepFile.id, { headers })).text(), 'a');
+  const otherFiles = await (await request('/files', { headers: { member: 'two' } })).json();
+  assert.deepEqual(otherFiles.folders, [other]);
   assert.equal((await nestedUpload()).status, 404);
-  assert.equal((await remove(parent.id)).status, 204);
+  assert.equal((await remove(sibling.id)).status, 204);
 
   const body = new FormData();
   body.set('title', 'album');

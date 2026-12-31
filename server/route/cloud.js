@@ -88,6 +88,7 @@ module.exports = function cloud(root = path.join(__dirname, '../data/cloud'), db
       if (!validId.test(id)) continue;
       try {
         const item = await fs.readJson(path.join(folder, id, 'info.json'));
+        if (item.id !== id) throw new Error('Cloud entry ID does not match directory');
         if (item.kind === 'folder') folders.push(item);
         else files.push(item);
       } catch (error) {
@@ -101,7 +102,7 @@ module.exports = function cloud(root = path.join(__dirname, '../data/cloud'), db
 
   router.get('/', async (req, res) => res.json(await inventory(req.folder)));
 
-  // Serialize parent checks and quota changes, including empty-folder deletion.
+  // Serialize parent checks and quota changes, including recursive deletion.
   function mutate(action) {
     return async (req, res) => {
       const temp = path.join(req.folder, '.upload');
@@ -197,9 +198,31 @@ module.exports = function cloud(root = path.join(__dirname, '../data/cloud'), db
   }));
 
   router.delete('/:id', mutate(async (req, { files, folders }) => {
-    if (folders.some(item => item.parentId === req.params.id) || files.some(item => item.parentId === req.params.id))
-      return [409, '비어 있는 폴더만 삭제할 수 있습니다.'];
-    await fs.remove(req.entry);
+    const id = req.params.id;
+    if (files.some(file => file.id === id)) {
+      await fs.remove(req.entry);
+      return [204];
+    }
+    if (!folders.some(folder => folder.id === id)) return [404, '폴더를 찾을 수 없습니다.'];
+
+    // Only traverse the current member's inventory, never paths supplied by the client.
+    const children = new Map();
+    for (const folder of folders) {
+      if (!children.has(folder.parentId)) children.set(folder.parentId, []);
+      children.get(folder.parentId).push(folder.id);
+    }
+    const subtree = new Set([id]);
+    for (const parent of subtree) {
+      for (const child of children.get(parent) || []) subtree.add(child);
+    }
+    const contents = files.filter(file => subtree.has(file.parentId));
+    const expected = req.body?.expected;
+    if (expected && (expected.folders !== subtree.size - 1 || expected.files !== contents.length))
+      return [409, '폴더 내용이 변경되었습니다. 목록을 확인한 뒤 다시 삭제해 주세요.'];
+
+    // Remove children first so a failed deletion leaves the remainder accessible.
+    for (const file of contents) await fs.remove(path.join(req.folder, file.id));
+    for (const folderId of [...subtree].reverse()) await fs.remove(path.join(req.folder, folderId));
     return [204];
   }));
   return router;

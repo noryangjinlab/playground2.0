@@ -21,7 +21,7 @@ export function sortedEntries(items, sort) {
 
 export function mb(bytes) {
   if (bytes > 0 && bytes < 0.05 * 1024 ** 2) return '<0.1';
-  return String(Number((bytes / 1024 ** 2).toFixed(1)));
+  return (bytes / 1024 ** 2).toLocaleString('ko-KR', { maximumFractionDigits: 1 });
 }
 
 // Capture file handles while the drop event still owns its data store.

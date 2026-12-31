@@ -71,7 +71,7 @@ export function CloudColumns({ sort, setSort, setWidths }) {
 
 export function CloudStatus({ data, busy, progress, folders, files }) {
   let ratio = data ? data.used / data.limit : 0;
-  let label = busy || (data && (folders + '개 폴더, ' + files + '개 파일 (' + mb(data.used) + 'MB/' + mb(data.limit) + 'MB)'));
+  let label = busy || (data && (folders + '개 폴더, ' + files + '개 파일 (' + mb(data.used) + 'MB / ' + mb(data.limit) + 'MB)'));
   if (progress) {
     const { loaded, total, count, index, complete, name } = progress;
     ratio = total ? loaded / total : (complete ? index : index - 1) / count;

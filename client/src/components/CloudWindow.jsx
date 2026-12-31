@@ -147,12 +147,13 @@ export default function CloudWindow({ onLogin, ...props }) {
     });
   }
 
-  function startNew(isFolder, tree = false) {
+  function startNew(isFolder, tree = false, parent = folder) {
     if (disabled) return;
-    const item = { id: 'draft', kind: isFolder ? 'folder' : 'file', parentId: folder.id, name: defaultName(entries, isFolder) };
+    const siblings = parent.id === folder.id ? entries : children.get(parent.id) || [];
+    const item = { id: 'draft', kind: isFolder ? 'folder' : 'file', parentId: parent.id, name: defaultName(siblings, isFolder) };
     setError('');
     setHighlight(null);
-    setExpanded(previous => new Set([...previous, ...ancestors]));
+    setExpanded(previous => new Set([...previous, ...(tree ? [parent.id] : ancestors)]));
     setEditor({ item, tree });
   }
 
@@ -161,7 +162,6 @@ export default function CloudWindow({ onLogin, ...props }) {
 
   function rename(item, tree = false) {
     if (disabled || item === root) return;
-    if (tree) setExpanded(previous => new Set([...previous, ...ancestors]));
     setError('');
     setEditor({ item, tree });
   }
@@ -262,38 +262,55 @@ export default function CloudWindow({ onLogin, ...props }) {
     };
   }
 
-  function contextMenu(event, item = null) {
+  function contextMenu(event, item = null, tree = false) {
     if (disabled) return;
     event.preventDefault();
     event.stopPropagation();
-    setHighlight(item?.id ?? null);
-    setMenu({ x: event.clientX, y: event.clientY, focus: true, item });
+    if (!tree) setHighlight(item?.id ?? null);
+    setMenu({ x: event.clientX, y: event.clientY, focus: true, item, tree });
   }
 
   function remove(item) {
-    if (!window.confirm('“' + item.name + '”을(를) 삭제할까요?')) return;
+    if (item === root || disabled) return;
+    const subtree = new Set();
+    let expected;
+    let message = '“' + item.name + '” 파일을 삭제할까요?';
+    if (item.kind === 'folder') {
+      subtree.add(item.id);
+      for (const parent of subtree) {
+        for (const child of children.get(parent) || []) subtree.add(child.id);
+      }
+      expected = {
+        folders: subtree.size - 1,
+        files: data.files.filter(file => subtree.has(file.parentId)).length,
+      };
+      message = '“' + item.name + '” 폴더를 삭제할까요?';
+      if (expected.files || expected.folders)
+        message += '\n하위 폴더 ' + expected.folders + '개와 파일 ' + expected.files + '개도 모두 삭제됩니다. 복구할 수 없습니다.';
+    }
+    if (!window.confirm(message)) return;
     refresh(async signal => {
-      await fetchApi('/cloud/' + item.id, { method: 'DELETE', signal });
-      if (!signal.aborted && item.id === selected) openFolder(item.parentId);
+      await fetchApi('/cloud/' + item.id, { method: 'DELETE', body: expected && JSON.stringify({ expected }), signal });
+      if (signal.aborted) return;
+      if (subtree.has(selected)) openFolder(item.parentId);
+      setExpanded(previous => new Set([...previous].filter(id => !subtree.has(id))));
+      setHighlight(null);
     });
   }
 
   function branch(item, depth = 0) {
     const editing = editor?.tree && editor.item.id === item.id;
     const items = children.get(item.id);
-    const active = item.id === folder.id;
+    const active = item.id === (menu?.tree ? menu.item.id : folder.id);
     const opened = expanded.has(item.id);
     return <div className="explorer-branch" key={item.id}>
-      <div className="explorer-tree-row" {...dropZone(item.id)} style={{ paddingLeft: depth * 16 + 4 }}>
+      <div className="explorer-tree-row" {...dropZone(item.id)} onContextMenu={event => contextMenu(event, item, true)} style={{ paddingLeft: depth * 16 + 4 }}>
         {items ? <button className="explorer-expander" aria-label={item.name + (opened ? ' 접기' : ' 펼치기')}
           aria-expanded={opened} onClick={() => toggle(item.id)}>{opened ? '−' : '+'}</button> : <span className="explorer-tree-spacer"/>}
         {editing ? <div className="explorer-node cloud-tree-edit">
           <img src={folderIcon} alt=""/><NameEditor item={editor.item} onFinish={finishEdit}/>
         </div> : <button {...dragSource(item)} className={'explorer-node' + (active ? ' selected' : '')} aria-current={active ? 'page' : undefined}
-          disabled={disabled} title={item.name} onClick={event => {
-            if (active && item !== root && event.detail === 1) rename(item, true);
-            else openFolder(item.id);
-          }}
+          disabled={disabled} title={item.name} onClick={() => openFolder(item.id)}
           onKeyDown={event => {
             if (event.key === 'F2') { event.preventDefault(); rename(item, true); }
           }}>
@@ -325,7 +342,13 @@ export default function CloudWindow({ onLogin, ...props }) {
     ] },
     { label: '파일 업로드…', icon: '↑', action: chooseFiles },
   ];
-  const menuItems = menu?.item ? [
+  const menuItems = menu?.tree ? [
+    { label: '새 폴더 만들기', icon: '+', action: () => startNew(true, true, menu.item) },
+    ...(menu.item === root ? [] : [
+      { label: '이름 변경', action: () => rename(menu.item, true) },
+      { label: '폴더 삭제', separator: true, icon: '×', action: () => remove(menu.item) },
+    ]),
+  ] : menu?.item ? [
     { label: menu.item.kind === 'folder' ? '열기' : '다운로드', action: () => activate(menu.item) },
     { label: '이름 바꾸기', action: () => rename(menu.item) },
     { label: '삭제', separator: true, icon: '×', action: () => remove(menu.item) },
@@ -353,11 +376,7 @@ export default function CloudWindow({ onLogin, ...props }) {
     </div>
     <div className={'explorer-panes' + (treeVisible ? '' : ' tree-hidden')}>
       <aside id="cloud-tree" className="explorer-tree" aria-label="폴더 탐색" hidden={!treeVisible}>
-        <div className="explorer-pane-heading cloud-tree-tools">
-          <span>폴더</span>
-          <button disabled={disabled} title="선택한 폴더에 새 폴더 만들기" onClick={() => startNew(true)}>새 폴더</button>
-          <button disabled={disabled || folder === root} title="선택한 폴더 이름 바꾸기" onClick={() => rename(folder, true)}>이름 변경</button>
-        </div>
+        <div className="explorer-pane-heading">폴더</div>
         <div className="explorer-tree-scroll">{branch(root)}</div>
       </aside>
       <section className="explorer-editor-pane" aria-label="파일 목록">

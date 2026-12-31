@@ -86,16 +86,6 @@
 }
 .cloud-column:last-child .cloud-grip { right: 0; }
 .cloud-column:last-child .cloud-grip::before { left: auto; width: 2px; right: 0; }
-.cloud-tree-tools { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
-.cloud-tree-tools span { margin-right: auto; }
-.cloud-tree-tools button {
-  background: #c0c0c0;
-  border: 0;
-  box-shadow: inset 1px 1px white, inset -1px -1px #808080;
-  padding: 3px 5px;
-  white-space: nowrap;
-}
-.cloud-tree-tools button:active:not(:disabled) { box-shadow: inset 1px 1px #808080; }
 .cloud-edit {
   background: white;
   border: 1px solid #111;
