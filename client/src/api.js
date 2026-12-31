@@ -35,3 +35,25 @@ export const fetchApi = async (endpoint, options = {}) => {
   if (ct.includes('application/json')) return response.json()
   return response.text()
 }
+
+export function uploadFile(endpoint, file, signal, onProgress) {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    const request = new XMLHttpRequest();
+    request.open('PUT', apiUrl(endpoint));
+    request.withCredentials = true;
+    request.responseType = 'json';
+    request.setRequestHeader('Content-Type', 'application/octet-stream');
+    const abort = () => request.abort();
+    request.upload.onprogress = event => onProgress(event.loaded);
+    request.onload = () => {
+      if (request.status === 201) resolve(request.response);
+      else reject(new Error(request.response?.message || '업로드 실패 (' + request.status + ')'));
+    };
+    request.onerror = () => reject(new Error('업로드 중 연결이 끊어졌습니다.'));
+    request.onabort = () => reject(signal.reason);
+    request.onloadend = () => signal.removeEventListener('abort', abort);
+    signal.addEventListener('abort', abort, { once: true });
+    request.send(file);
+  });
+}

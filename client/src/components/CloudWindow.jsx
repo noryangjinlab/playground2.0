@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { apiUrl, fetchApi } from '../api';
+import { apiUrl, fetchApi, uploadFile } from '../api';
 import { AppWindow } from './app-window';
 import DocumentMenuBar from './document/DocumentMenuBar';
 import CloudMenu from './CloudMenu';
-import { droppedEntries, fileType, mb, sortedEntries, sortKeys, uploadEntries, views } from './cloudFiles';
+import { CloudColumns, CloudStatus, NameEditor } from './CloudControls';
+import { defaultName, droppedEntries, fileType, sortedEntries, sortKeys, uploadEntries, views } from './cloudFiles';
 import '../style/document.css';
 import '../style/cloud.css';
 
@@ -31,12 +32,29 @@ export default function CloudWindow({ onLogin, ...props }) {
   const [menu, setMenu] = useState(null);
   const [highlight, setHighlight] = useState(null);
   const [dropTarget, setDropTarget] = useState(null);
+  const [editor, setEditor] = useState(null);
+  const [widths, setWidths] = useState(null);
+  const [progress, setProgress] = useState(null);
+  const renameTimer = useRef(null);
   const dragging = useRef(null);
   const picker = useRef(null);
   const current = useRef(null);
 
+  useEffect(() => {
+    const cancel = () => clearTimeout(renameTimer.current);
+    document.addEventListener('pointerdown', cancel, true);
+    document.addEventListener('keydown', cancel, true);
+    return () => {
+      cancel();
+      document.removeEventListener('pointerdown', cancel, true);
+      document.removeEventListener('keydown', cancel, true);
+    };
+  }, []);
+
   async function refresh(action) {
+    clearTimeout(renameTimer.current);
     setMenu(null);
+    setProgress(null);
     current.current?.abort();
     const controller = new AbortController();
     current.current = controller;
@@ -58,13 +76,14 @@ export default function CloudWindow({ onLogin, ...props }) {
         setError(e.message);
       }
     } finally {
-      if (!signal.aborted) setBusy('');
+      if (!signal.aborted) { setProgress(null); setBusy(''); }
     }
   }
 
   useEffect(() => {
     const reset = () => {
       setData(null);
+      setEditor(null);
       setSelected(root.id);
       setHighlight(null);
       dragging.current = null;
@@ -87,12 +106,22 @@ export default function CloudWindow({ onLogin, ...props }) {
     if (!children.has(item.parentId)) children.set(item.parentId, []);
     children.get(item.parentId).push(item);
   }
+  const draft = editor?.item.id === 'draft' ? editor.item : null;
+  if (draft && editor.tree) {
+    if (!children.has(draft.parentId)) children.set(draft.parentId, []);
+    children.get(draft.parentId).push(draft);
+  }
   const folder = folders.get(selected) || root;
-  const subfolders = children.get(folder.id) || [];
+  const subfolders = (children.get(folder.id) || []).filter(item => item !== draft);
   const files = data?.files.filter(file => (file.parentId || root.id) === folder.id) || [];
   const entries = sortedEntries([...subfolders, ...files], sort);
-  const path = [];
-  for (let item = folder; item; item = folders.get(item.parentId)) path.unshift(item.name);
+  if (draft && !editor.tree && draft.parentId === folder.id) entries.push(draft);
+  const columnStyle = widths && view === 'details' ? {
+    '--columns': widths.map(width => width + 'px').join(' '),
+    '--table-width': widths.reduce((sum, width) => sum + width, 0) + 'px',
+  } : undefined;
+  const path = [], ancestors = [];
+  for (let item = folder; item; item = folders.get(item.parentId)) { path.unshift(item.name); ancestors.push(item.id); }
   const address = path.join(' \\ ');
   const disabled = !data || !!busy;
 
@@ -118,29 +147,50 @@ export default function CloudWindow({ onLogin, ...props }) {
     });
   }
 
-  function newFolder() {
-    const name = window.prompt('새 폴더 이름')?.trim();
+  function startNew(isFolder, tree = false) {
+    if (disabled) return;
+    const item = { id: 'draft', kind: isFolder ? 'folder' : 'file', parentId: folder.id, name: defaultName(entries, isFolder) };
+    setError('');
+    setHighlight(null);
+    setExpanded(previous => new Set([...previous, ...ancestors]));
+    setEditor({ item, tree });
+  }
+
+  function newFolder() { startNew(true); }
+  function newText() { startNew(false); }
+
+  function rename(item, tree = false) {
+    if (disabled || item === root) return;
+    if (tree) setExpanded(previous => new Set([...previous, ...ancestors]));
+    setError('');
+    setEditor({ item, tree });
+  }
+
+  function finishEdit(name) {
+    const { item } = editor;
+    setEditor(null);
     if (!name) return;
-    refresh(async signal => {
-      await createFolder(name, folder.id, signal);
-      if (!signal.aborted) setExpanded(previous => new Set(previous).add(folder.id));
-    });
+    if (item !== draft) {
+      if (name !== item.name) update(item, { name });
+    } else if (item.kind === 'folder') {
+      refresh(async signal => {
+        const created = await createFolder(name, item.parentId, signal);
+        if (!signal.aborted) setHighlight(created.id);
+      });
+    } else {
+      upload([new File([], /\.txt$/i.test(name) ? name : name + '.txt')], item.parentId);
+    }
   }
 
   function upload(items, destination) {
     if (!items.length || disabled) return;
-    refresh(signal => uploadEntries(items, destination, async (file, parentId) => {
-      signal.throwIfAborted();
-      setBusy(file.name + ' 업로드 중…');
-      await fetchApi('/cloud?' + new URLSearchParams({ name: file.name, parentId }), {
-        method: 'PUT', body: file, headers: { 'Content-Type': 'application/octet-stream' }, signal,
-      });
-    }, (name, parentId) => createFolder(name, parentId, signal), signal));
-  }
-
-  function newText() {
-    const name = window.prompt('텍스트 문서 이름', '새 텍스트 문서.txt')?.trim();
-    if (name) upload([new File([], /\.txt$/i.test(name) ? name : name + '.txt')], folder.id);
+    refresh(signal => {
+      setBusy('업로드 준비 중…');
+      return uploadEntries(items, destination,
+        (file, parentId, report) => uploadFile('/cloud?' + new URLSearchParams({ name: file.name, parentId }), file, signal, report),
+        (name, parentId) => createFolder(name, parentId, signal), signal,
+        state => { if (!signal.aborted) setProgress(state); });
+    });
   }
 
   function update(item, fields) {
@@ -151,11 +201,6 @@ export default function CloudWindow({ onLogin, ...props }) {
         setExpanded(previous => new Set(previous).add(fields.parentId));
       }
     });
-  }
-
-  function rename(item) {
-    const name = window.prompt('이름 바꾸기', item.name)?.trim();
-    if (name && name !== item.name) update(item, { name });
   }
 
   function activate(item) {
@@ -234,6 +279,7 @@ export default function CloudWindow({ onLogin, ...props }) {
   }
 
   function branch(item, depth = 0) {
+    const editing = editor?.tree && editor.item.id === item.id;
     const items = children.get(item.id);
     const active = item.id === folder.id;
     const opened = expanded.has(item.id);
@@ -241,10 +287,18 @@ export default function CloudWindow({ onLogin, ...props }) {
       <div className="explorer-tree-row" {...dropZone(item.id)} style={{ paddingLeft: depth * 16 + 4 }}>
         {items ? <button className="explorer-expander" aria-label={item.name + (opened ? ' 접기' : ' 펼치기')}
           aria-expanded={opened} onClick={() => toggle(item.id)}>{opened ? '−' : '+'}</button> : <span className="explorer-tree-spacer"/>}
-        <button {...dragSource(item)} className={'explorer-node' + (active ? ' selected' : '')} aria-current={active ? 'page' : undefined}
-          disabled={disabled} onClick={() => openFolder(item.id)} title={item.name}>
+        {editing ? <div className="explorer-node cloud-tree-edit">
+          <img src={folderIcon} alt=""/><NameEditor item={editor.item} onFinish={finishEdit}/>
+        </div> : <button {...dragSource(item)} className={'explorer-node' + (active ? ' selected' : '')} aria-current={active ? 'page' : undefined}
+          disabled={disabled} title={item.name} onClick={event => {
+            if (active && item !== root && event.detail === 1) rename(item, true);
+            else openFolder(item.id);
+          }}
+          onKeyDown={event => {
+            if (event.key === 'F2') { event.preventDefault(); rename(item, true); }
+          }}>
           <img draggable={false} src={folderIcon} alt=""/><span>{item.name}</span>
-        </button>
+        </button>}
       </div>
       {opened && items?.map(child => branch(child, depth + 1))}
     </div>;
@@ -279,9 +333,7 @@ export default function CloudWindow({ onLogin, ...props }) {
 
   return <AppWindow {...props} title="파일탐색기" icon={folderIcon} className="document-window cloud-window" width={860} height={570}
     maximized={maximized} onMaximizedChange={setMaximized} closable={!busy}
-    footer={<div className="cloud-status" role="status" style={{ '--used': data?.used ? 'max(1px, ' + data.used / data.limit * 100 + '%)' : '0%' }}>
-      <div className="cloud-caption">{busy || (data && (subfolders.length + '개 폴더, ' + files.length + '개 파일 (' + mb(data.used) + 'MB/' + mb(data.limit) + 'MB)'))}</div>
-    </div>}>
+    footer={<CloudStatus data={data} busy={busy} progress={progress} folders={subfolders.length} files={files.length}/>}>
     {menu && !props.minimized && <CloudMenu point={menu} items={menuItems} onClose={() => setMenu(null)}/>}
     <DocumentMenuBar viewItems={viewItems} fileItems={[
       { label: '새 폴더…', icon: '+', disabled, action: newFolder },
@@ -301,30 +353,38 @@ export default function CloudWindow({ onLogin, ...props }) {
     </div>
     <div className={'explorer-panes' + (treeVisible ? '' : ' tree-hidden')}>
       <aside id="cloud-tree" className="explorer-tree" aria-label="폴더 탐색" hidden={!treeVisible}>
-        <div className="explorer-pane-heading">폴더</div>
+        <div className="explorer-pane-heading cloud-tree-tools">
+          <span>폴더</span>
+          <button disabled={disabled} title="선택한 폴더에 새 폴더 만들기" onClick={() => startNew(true)}>새 폴더</button>
+          <button disabled={disabled || folder === root} title="선택한 폴더 이름 바꾸기" onClick={() => rename(folder, true)}>이름 변경</button>
+        </div>
         <div className="explorer-tree-scroll">{branch(root)}</div>
       </aside>
       <section className="explorer-editor-pane" aria-label="파일 목록">
         <div className="explorer-pane-heading cloud-heading">{folder.name}</div>
-        <div className="cloud-list" tabIndex={0} {...dropZone(folder.id)} onContextMenu={event => contextMenu(event)}
+        <div className="cloud-list" style={columnStyle} tabIndex={0} {...dropZone(folder.id)} onContextMenu={event => contextMenu(event)}
           onClick={() => setHighlight(null)}>
           {error && <p role="alert">{error}</p>}
           {needsLogin && !busy && <button className="win98-button" onClick={onLogin}>로그인 / 회원가입</button>}
-          {data && view === 'details' && <div className="cloud-columns">
-            {Object.entries(sortKeys).map(([key, label]) => <button key={key}
-              onClick={() => setSort({ key, descending: sort.key === key && !sort.descending })}>
-              {label}{sort.key === key && (sort.descending ? ' ▾' : ' ▴')}
-            </button>)}
-          </div>}
+          {data && view === 'details' && <CloudColumns sort={sort} setSort={setSort} setWidths={setWidths}/>}
           <div className={'cloud-items cloud-view-' + view}>
             {entries.map(item => {
               const isFolder = item.kind === 'folder';
+              if (editor && !editor.tree && editor.item.id === item.id) return <div key={item.id} className="cloud-item cloud-edit-row">
+                <span className="cloud-name">
+                  <img src={isFolder ? folderIcon : '/images/icon/file_lines.png'} alt=""/>
+                  <NameEditor item={editor.item} onFinish={finishEdit}/>
+                </span>
+              </div>;
               return <button type="button" key={item.id} className="cloud-item" aria-pressed={highlight === item.id}
                 disabled={disabled} title={item.name} {...dragSource(item)} {...(isFolder ? dropZone(item.id) : {})}
                 onClick={event => {
                   event.stopPropagation();
                   setHighlight(item.id);
                   if (event.detail === 0 || event.nativeEvent.pointerType === 'touch') activate(item);
+                  else if (event.detail === 1 && highlight === item.id && event.target.closest('.cloud-name span')) {
+                    renameTimer.current = setTimeout(() => rename(item), 450);
+                  }
                 }}
                 onDoubleClick={() => activate(item)} onContextMenu={event => contextMenu(event, item)}
                 onKeyDown={event => {

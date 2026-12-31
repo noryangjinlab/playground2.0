@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { droppedEntries, mb, sortedEntries, uploadEntries } from './cloudFiles.js';
+import { defaultName, droppedEntries, mb, sortedEntries, uploadEntries } from './cloudFiles.js';
 
 test('sorts files numerically and keeps folders first', () => {
   const items = [
@@ -37,4 +37,24 @@ test('folder drops preserve nested paths, empty folders and multiple batches', a
     }, new AbortController().signal);
   assert.deepEqual(paths, ['target/자료/', 'target/자료/a', 'target/자료/하위/', 'target/자료/하위/b',
     'target/자료/빈 폴더/', 'target/자료/c', 'target/d']);
+});
+
+test('inline creation suggests unused names without changing extensions', () => {
+  const entries = ['새 폴더', '새 폴더 (2)', '새 텍스트 문서.txt'].map(name => ({ name }));
+  assert.equal(defaultName(entries, true), '새 폴더 (3)');
+  assert.equal(defaultName(entries, false), '새 텍스트 문서 (2).txt');
+});
+
+test('progress accumulates bytes across folders and files', async () => {
+  const nested = [{ name: 'one', size: 9 }];
+  const entries = [
+    { name: 'folder', isDirectory: true, createReader: () => ({ readEntries: cb => cb(nested.splice(0)) }) },
+    { name: 'two', size: 3 },
+  ];
+  const states = [];
+  await uploadEntries(entries, 'root', async (file, parent, report) => report(file.size - 1),
+    async () => ({ id: 'folder' }), new AbortController().signal, state => states.push(state));
+  assert.deepEqual(states.map(state => state.loaded), [0, 8, 9, 9, 11, 12]);
+  assert.ok(states.every(state => state.total === 12 && state.count === 2));
+  assert.equal(states.at(-1).complete, true);
 });

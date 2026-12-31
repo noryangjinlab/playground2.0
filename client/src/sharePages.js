@@ -2,7 +2,7 @@ import { cbtExams } from './cbtExams.js';
 
 export const sitePreview = {
   path: '/',
-  title: 'welcome to noryangjinLAB™',
+  title: 'noryangjinLAB™',
   description: 'noryangjinLAB™ since 2023',
   image: '/logo/favicon1.png',
 };
